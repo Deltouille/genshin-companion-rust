@@ -2,12 +2,11 @@
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{App, Div, FontWeight, ParentElement as _, SharedString, Styled as _, div};
 
-/// A raised surface on the page: cards, panels, chart frames. In the dark
-/// theme its lighter grey alone sets it apart from the page; on the light
-/// page, white on near-white, a hairline helps.
+/// A surface on the page: cards, panels, chart frames. White on the grey page
+/// (a lighter grey on the dark one), edged by a hairline ring and a soft drop
+/// rather than a border, as HeroUI's cards.
 pub fn card(cx: &App) -> Div {
     let theme = cx.theme();
     div()
@@ -15,9 +14,7 @@ pub fn card(cx: &App) -> Div {
         .rounded(theme.radius_lg)
         .bg(theme.group_box)
         .text_color(theme.group_box_foreground)
-        .when(!theme.is_dark(), |this| {
-            this.border_1().border_color(theme.border)
-        })
+        .shadow(crate::theme::surface_shadow(cx))
 }
 
 /// A card's title row: a semibold title, with room for trailing content

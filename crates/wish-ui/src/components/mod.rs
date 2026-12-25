@@ -1,6 +1,7 @@
 //! Presentational building blocks shared by the pages. Each takes plain data
 //! and the theme; none reads or changes app state.
 
+mod avatar;
 mod badge;
 mod card;
 mod controls;
@@ -20,11 +21,12 @@ mod segmented;
 mod snackbar;
 mod stat;
 
+pub use avatar::avatar;
 pub use badge::{badge, outcome_badge};
 pub use card::{card, card_title};
 pub use controls::{
     ButtonExt, button, button_style, confirm_destructive, dialog_close_footer, dialog_footer,
-    filter_chip, form_dialog, icon_button, input,
+    filter_chip, form_dialog, icon_button, input, open_dialog,
 };
 pub use donut::{Donut, DonutSlice};
 pub use drawer::{CloseHandler, Drawer, DrawerState, drawer_slide};
@@ -32,7 +34,7 @@ pub use item_tile::item_tile;
 pub use legend::legend;
 pub use material_tile::MaterialTile;
 pub use nav_group::NavGroup;
-pub use nav_item::NavItem;
+pub use nav_item::{NavItem, nav_button, nav_icon};
 pub use page_frame::PageFrame;
 pub use pager::Pager;
 pub use picker::{MenuButton, Picker, PickerEvent, PickerItem, PickerState, menu_button, picker};

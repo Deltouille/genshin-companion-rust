@@ -1,15 +1,15 @@
 //! Small labels: a soft-coloured badge, and a wish's rate-up result.
-
 use gpui_kit::component::ActiveTheme as _;
+
 use gpui_kit::{App, Div, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, div};
 
 /// A small rounded label in a soft colour pair `(text, fill)`, as made by
 /// [`crate::theme::soft`].
-pub fn badge(text: impl Into<SharedString>, (color, fill): (Hsla, Hsla), cx: &App) -> Div {
+pub fn badge(text: impl Into<SharedString>, (color, fill): (Hsla, Hsla), _: &App) -> Div {
     div()
         .px_2()
         .py_0p5()
-        .rounded(cx.theme().radius)
+        .rounded_full()
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(color)

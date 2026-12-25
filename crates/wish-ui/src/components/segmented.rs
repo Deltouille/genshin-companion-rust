@@ -58,22 +58,18 @@ impl Segmented {
 impl RenderOnce for Segmented {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        // Material 3's segmented button: one outlined strip, the segments
-        // split by hairlines, the current one filled with the primary colour
-        // (the user's choice over M3's tonal fill and tick: the tick made the
-        // segment wider when picked). The kit replays the caller's style
-        // over its selected state, which also drops the hover layer there.
-        // The ends take the theme's small corners, as every control.
-        let (outline, text, round) = (theme.input, theme.foreground, theme.radius);
-        let (fill, on_fill) = (theme.primary, theme.primary_foreground);
-        let last = self.options.len().saturating_sub(1);
+        // HeroUI's tabs: a grey pill track, the current segment a white pill
+        // edged as a card, the others in the muted text colour. The kit
+        // replays the caller's style over its selected state, which also
+        // drops the hover layer there.
+        let (track, text, muted) = (
+            theme.tab_bar_segmented,
+            theme.tab_active_foreground,
+            theme.tab_foreground,
+        );
+        let fill = theme.tab_active;
         let mut children: Vec<AnyElement> = Vec::new();
         for (ix, label) in self.options.into_iter().enumerate() {
-            if ix > 0 {
-                // A hairline of its own: the kit repaints a button's border
-                // when it is hovered or selected.
-                children.push(div().w(px(1.)).h_full().bg(outline).into_any_element());
-            }
             let current = ix == self.selected;
             let on_select = self.on_select.clone();
             let segment = button(ix)
@@ -82,16 +78,16 @@ impl RenderOnce for Segmented {
                 .h_full()
                 .font_weight(FontWeight::MEDIUM)
                 .label(label)
-                .rounded_l(if ix == 0 { round } else { gpui_kit::px(0.) })
-                .rounded_r(if ix == last { round } else { gpui_kit::px(0.) })
+                .rounded_full()
                 .map(|this| {
                     if current {
                         this.selected(true)
                             .bg(fill)
-                            .text_color(on_fill)
+                            .text_color(text)
+                            .shadow(crate::theme::surface_shadow(cx))
                             .cursor_default()
                     } else {
-                        this.text_color(text)
+                        this.text_color(muted)
                     }
                 })
                 .when_some(on_select.filter(|_| !current), |this, on_select| {
@@ -104,9 +100,9 @@ impl RenderOnce for Segmented {
             .h_flex()
             .flex_shrink_0()
             .h_8()
-            .rounded(round)
-            .border_1()
-            .border_color(outline)
+            .p(px(3.))
+            .rounded_full()
+            .bg(track)
             .children(children)
     }
 }

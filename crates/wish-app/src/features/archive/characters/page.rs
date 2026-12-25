@@ -60,7 +60,7 @@ impl CharactersView {
         // One page of sections, as genshinlist.vercel.app lays a character
         // out: what the player has, the stats at a level and their cost, the
         // stats at each ascension, the talents, the constellations.
-        let width = crate::shell::content_width(window);
+        let width = crate::shell::content_width(window, cx);
         let mine = owned
             .as_ref()
             .map(|owned| self.my_character(owned, &character.name, cx));

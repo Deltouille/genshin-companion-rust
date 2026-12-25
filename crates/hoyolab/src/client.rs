@@ -1,5 +1,6 @@
-//! The requests: the game accounts behind the cookie, an account's
-//! characters and their details, and an authkey for its wish history. Each
+//! The requests: the game accounts behind the cookie, the player as the
+//! Battle Chronicle's summary shows them, an account's characters and their
+//! details, and an authkey for its wish history. Each
 //! answer is `{retcode, message, data}`; a `retcode` other than 0 becomes an
 //! [`Error`].
 
@@ -59,6 +60,22 @@ pub struct GameAccount {
     pub level: u32,
     #[serde(default)]
     pub game_biz: String,
+}
+
+/// The player as the Battle Chronicle's summary shows them: the profile
+/// picture chosen in the game, beside the nickname and the Adventure Rank
+/// the game accounts give too.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Player {
+    #[serde(default)]
+    pub nickname: String,
+    /// Adventure Rank.
+    #[serde(default)]
+    pub level: u32,
+    /// The profile picture's address, on HoYoverse's servers; empty when
+    /// there is none.
+    #[serde(rename = "game_head_icon", default)]
+    pub picture: String,
 }
 
 /// A character an account owns, as the Battle Chronicle lists it.
@@ -157,6 +174,19 @@ impl<'t> Client<'t> {
             .into_iter()
             .filter(|account| account.game_biz == GENSHIN_GLOBAL)
             .collect())
+    }
+
+    /// `account`'s player, as the Battle Chronicle's summary shows them.
+    pub fn player(&self, account: &GameAccount) -> Result<Player> {
+        let mut data = self.player_raw(account)?;
+        parse(data["role"].take())
+    }
+
+    /// The Battle Chronicle's summary as HoYoLAB sends it (the player, the
+    /// account's statistics…), to look at its fields.
+    pub fn player_raw(&self, account: &GameAccount) -> Result<Value> {
+        let url = crate::chronicle::record_url(account, "index", &[])?;
+        self.signed(Method::Get, &url, None)
     }
 
     /// The characters `account` owns.
@@ -387,6 +417,42 @@ mod tests {
             level: 60,
             game_biz: GENSHIN_GLOBAL.to_owned(),
         }
+    }
+
+    #[test]
+    fn the_player_and_their_profile_picture() {
+        let api = FakeApi::new(vec![(
+            "index?role_id=712345678&server=os_euro",
+            ok(json!({
+                "role": { "AvatarUrl": "", "nickname": "Traveler", "region": "os_euro",
+                          "level": 60,
+                          "game_head_icon": "https://act-webstatic.hoyoverse.com/hk4e/e20200928calculate/item_icon/a/b.png" },
+                "stats": { "active_day_number": 1000 },
+            })),
+        )]);
+        let client = Client::new(cookie(), &api);
+        let player = client.player(&account()).unwrap();
+        assert_eq!(player.nickname, "Traveler");
+        assert_eq!(player.level, 60);
+        assert_eq!(
+            player.picture,
+            "https://act-webstatic.hoyoverse.com/hk4e/e20200928calculate/item_icon/a/b.png"
+        );
+        // Signed, as the Battle Chronicle's other pages.
+        assert!(
+            api.sent.borrow()[0]
+                .headers
+                .iter()
+                .any(|(name, _)| *name == "DS")
+        );
+
+        // A summary without a picture: an empty one.
+        let api = FakeApi::new(vec![(
+            "index?role_id=712345678&server=os_euro",
+            ok(json!({ "role": { "nickname": "Traveler", "level": 60 } })),
+        )]);
+        let player = Client::new(cookie(), &api).player(&account()).unwrap();
+        assert_eq!(player.picture, "");
     }
 
     #[test]

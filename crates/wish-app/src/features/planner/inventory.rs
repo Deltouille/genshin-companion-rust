@@ -13,7 +13,6 @@ use std::sync::Arc;
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -449,7 +448,7 @@ impl PlannerView {
         };
         let form = cx.new(|cx| InventoryForm::new(materials, plan, window, cx));
         let view = cx.entity().downgrade();
-        window.open_dialog(cx, move |dialog, window, _| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             let (form, view) = (form.clone(), view.clone());
             form_dialog(dialog)
                 .title(t!("planner-inventory"))

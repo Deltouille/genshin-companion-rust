@@ -31,7 +31,7 @@ impl SettingsPage {
     pub(super) fn open_backups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shell = cx.entity().downgrade();
         let files = self.library.read(cx).backups().files.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
+        wish_ui::open_dialog(window, cx, move |dialog, _, cx| {
             let muted = cx.theme().muted_foreground;
             let rows = files.iter().map(|file| {
                 let (shell, path) = (shell.clone(), file.path.clone());

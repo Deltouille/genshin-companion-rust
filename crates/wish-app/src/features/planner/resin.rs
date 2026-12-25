@@ -8,7 +8,6 @@ use std::collections::BTreeSet;
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::tooltip::Tooltip;
@@ -306,7 +305,7 @@ impl PlannerView {
         let options = self.library.read(cx).settings(cx).resin.clone();
         let form = cx.new(|cx| ResinForm::new(&options, window, cx));
         let library = self.library.downgrade();
-        window.open_dialog(cx, move |dialog, window, _| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             let (form, library) = (form.clone(), library.clone());
             form_dialog(dialog)
                 .title(t!("planner-resin-title"))

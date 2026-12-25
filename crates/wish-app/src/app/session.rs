@@ -2,7 +2,7 @@
 //! (import, export, restore…) in progress.
 //!
 //! Why an entity of its own: several independent parts need the selected
-//! account (the sidebar's picker, the overview, the history page, settings'
+//! account (the navbar's account menu, the overview, the history page, settings'
 //! spreadsheet export, the import flow that selects what it imported). Each
 //! holds an `Entity<Session>`, reads it, and observes it to redraw. None
 //! changes it by hand: they call its methods, which keep its rules:

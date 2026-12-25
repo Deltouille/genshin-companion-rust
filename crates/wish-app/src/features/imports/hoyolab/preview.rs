@@ -104,7 +104,42 @@ impl HoyolabSync {
             })
             .collect();
         let chronicle = model::chronicle(&chosen.records);
-        let changes = plan.changes() + chosen.records.changes();
+        let changes = chosen.changes();
+        // What the sync gives the account itself: the game's nickname for a
+        // name, the profile picture for an avatar.
+        let account_name = (chosen.target.as_ref())
+            .map_or_else(|| game.nickname.clone(), |target| target.label.clone());
+        let picture = (fetched.picture.as_deref())
+            .filter(|_| chosen.new_picture)
+            .map(|url| library.images(cx).player_picture(url));
+        let renamed = (chosen.renamed.as_ref()).map(|name| {
+            t!(
+                "hoyolab-renamed",
+                account = wish_ui::format::quoted(&account_name),
+                name = name.as_str()
+            )
+        });
+        let profile = (renamed.is_some() || picture.is_some()).then(|| {
+            let name = chosen.renamed.as_deref().unwrap_or(&account_name);
+            div()
+                .h_flex()
+                .gap_3()
+                .text_sm()
+                .child(
+                    wish_ui::avatar(name, picture.clone().flatten(), gpui_kit::px(32.), cx)
+                        .text_sm(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .v_flex()
+                        .children(renamed)
+                        .when(picture.is_some(), |this| {
+                            this.child(t!("hoyolab-new-picture"))
+                        }),
+                )
+        });
         div()
             .v_flex()
             .gap_3()
@@ -116,6 +151,7 @@ impl HoyolabSync {
                 nickname = game.nickname.as_str(),
                 into = into
             )))
+            .children(profile)
             .child(div().text_sm().child(model::summary(plan)))
             .when(!chronicle.is_empty(), |this| {
                 this.child(
@@ -133,7 +169,7 @@ impl HoyolabSync {
                         .id("hoyolab-changes")
                         .max_h(rems(18.))
                         .overflow_y_scrollbar()
-                        .rounded(theme.radius_lg)
+                        .rounded(wish_ui::theme::inner_radius(cx))
                         .bg(theme.muted)
                         .child(div().v_flex().gap_0p5().p_3().text_sm().children(lines)),
                 )

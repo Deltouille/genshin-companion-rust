@@ -92,7 +92,7 @@ impl App {
         self.cx.update(|cx| shell.read(cx).page())
     }
 
-    /// The account the pages show: the sidebar's.
+    /// The account the pages show: the account menu's.
     fn account(&mut self) -> Option<AccountId> {
         let shell = self.shell.clone();
         self.cx
@@ -465,4 +465,61 @@ fn plan_entries_move_and_keep_their_order() {
     drop(app);
     let mut app = App::open(dir.path());
     assert_eq!(order(&mut app), [furina, albedo, ganyu]);
+}
+
+#[test]
+fn the_sidebar_folds_to_a_rail_and_the_setting_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::open(dir.path());
+    let shell = app.shell.clone();
+    let folded = |app: &mut App| app.cx.update(|cx| shell.read(cx).is_sidebar_collapsed(cx));
+    assert!(!folded(&mut app));
+
+    app.cx
+        .update(|cx| shell.update(cx, |shell, cx| shell.toggle_sidebar(cx)));
+    app.cx.run_until_parked();
+    assert!(folded(&mut app));
+    // Saved: the next window opens on the rail.
+    let saved = wish_core::settings::Settings::load(&AppPaths::at(dir.path())).unwrap();
+    assert!(saved.sidebar_collapsed);
+
+    app.cx
+        .update(|cx| shell.update(cx, |shell, cx| shell.toggle_sidebar(cx)));
+    app.cx.run_until_parked();
+    assert!(!folded(&mut app));
+    let saved = wish_core::settings::Settings::load(&AppPaths::at(dir.path())).unwrap();
+    assert!(!saved.sidebar_collapsed);
+}
+
+#[test]
+fn switching_account_shows_its_data_and_leaves_a_page_it_has_no_wishes_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::open(dir.path());
+    app.import(SAMPLE);
+    let (first, second) = app.cx.update(|cx| {
+        let accounts = app.library.read(cx).accounts();
+        (accounts[0].account.id, accounts[1].account.id)
+    });
+    assert_eq!(app.account(), Some(first));
+
+    let shown = app.navigate(Page::Wishes(WishPage::History(Pool::CharacterEvent)));
+    assert_eq!(shown, Page::Wishes(WishPage::History(Pool::CharacterEvent)));
+    let shell = app.shell.clone();
+    app.cx
+        .update(|cx| shell.update(cx, |shell, cx| shell.switch_account(second, cx)));
+    app.cx.run_until_parked();
+    assert_eq!(app.account(), Some(second));
+    // The page shown is one the account has wishes for.
+    let (page, pools) = app.cx.update(|cx| {
+        let shell = shell.read(cx);
+        (shell.page(), shell.session().read(cx).pools(cx))
+    });
+    if let Page::Wishes(WishPage::History(pool)) = page {
+        assert!(pools.contains(&pool), "{pool:?} has no wishes");
+    }
+
+    app.cx
+        .update(|cx| shell.update(cx, |shell, cx| shell.switch_account(first, cx)));
+    app.cx.run_until_parked();
+    assert_eq!(app.account(), Some(first));
 }

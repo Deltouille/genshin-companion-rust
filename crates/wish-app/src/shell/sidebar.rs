@@ -1,57 +1,133 @@
-//! The sidebar: the app's name, the account picker, the Overview, one group
-//! per feature (the wish counter: one page per banner type; the archive: the
-//! characters and weapons; the planner; the chronicle), then Settings and
-//! Credits.
+//! The sidebar, as HeroUI Pro's AppLayout draws its default one: the whole
+//! window's height along its left edge, a hairline at its right, but on the
+//! surfaces' colour (the grey of the cards in the dark theme, as the floating
+//! one had it); it holds the app's name, the Overview, one group per feature (the wish counter: one page per banner
+//! type; the archive: the characters, weapons and resources; the planner;
+//! the chronicle), then Import, Settings and Credits.
+//!
+//! Folded ([`Shell::toggle_sidebar`]), it is a rail of icons: each entry its
+//! icon in a square with its name in a tooltip, a feature's icon opening a
+//! menu of its pages; the app's name is left out. Its width
+//! slides between the two in 200 ms, unless the system asks for less motion.
 //!
 //! Its own column rather than GPUI Kit's `Sidebar`, whose items are fixed
-//! 28 px rectangles: the entries are 40 px high, with the corners of the
-//! app's controls ([`NavItem`]s).
+//! 28 px rectangles: the entries are HeroUI's, 36 px high ([`NavItem`]s).
+
+use std::time::Duration;
 
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::popover::{Popover, PopoverState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::{
-    Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, div, prelude::FluentBuilder as _,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Context, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
+    div, ease_out_quint, prelude::FluentBuilder as _, px, rems,
 };
-use wish_core::model::AccountId;
-use wish_ui::{NavGroup, NavItem};
-use wish_ui::{PickerItem, picker};
+use wish_ui::{NavGroup, NavItem, nav_button, nav_icon};
 
-use super::{ArchivePage, ChroniclePage, Feature, Page, Shell, WishPage};
+use super::{ArchivePage, ChroniclePage, Feature, Page, RAIL_REMS, SIDEBAR_REMS, Shell, WishPage};
 use crate::APP_TITLE;
-use crate::app::library::AccountSummary;
+
+/// The features, in the sidebar's order.
+const FEATURES: [Feature; 4] = [
+    Feature::Wishes,
+    Feature::Archive,
+    Feature::Planner,
+    Feature::Chronicle,
+];
+
+/// How long the sidebar takes to fold or unfold (HeroUI's 200 ms).
+const SLIDE: Duration = Duration::from_millis(200);
+
+/// One of a feature's pages in the sidebar: its element id, its name and
+/// where it goes.
+struct NavPage {
+    id: SharedString,
+    label: SharedString,
+    page: Page,
+}
+
+/// A feature's name in the sidebar and the breadcrumbs.
+pub(super) fn feature_label(feature: Feature) -> SharedString {
+    match feature {
+        Feature::Wishes => t!("app-nav-wishes"),
+        Feature::Archive => t!("app-nav-archive"),
+        Feature::Planner => t!("app-nav-planner"),
+        Feature::Chronicle => t!("app-nav-chronicle"),
+    }
+    .into()
+}
+
+/// A feature's icon.
+pub(super) fn feature_icon(feature: Feature) -> Icon {
+    match feature {
+        Feature::Wishes => Icon::new(gpui_kit::assets::IconName::Gem),
+        Feature::Archive => Icon::new(IconName::BookOpen),
+        Feature::Planner => Icon::new(gpui_kit::assets::IconName::Calculator),
+        Feature::Chronicle => Icon::new(gpui_kit::assets::IconName::BookMarked),
+    }
+}
 
 impl Shell {
-    pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let has_accounts = !self.library.read(cx).accounts().is_empty();
-        let item =
-            |id: &str, label: SharedString, icon: Icon, page: Page, cx: &mut Context<Self>| {
-                NavItem::new(SharedString::from(format!("nav-{id}")), label, icon)
-                    .active(self.page == page)
-                    .on_click(cx.listener(move |this, _, _, cx| this.navigate(page, cx)))
-            };
-        // A page of a feature, listed in its group.
-        let nested = |id: &str, label: SharedString, page: Page, cx: &mut Context<Self>| {
-            NavItem::nested(SharedString::from(format!("nav-{id}")), label)
-                .active(self.page == page)
-                .on_click(cx.listener(move |this, _, _, cx| this.navigate(page, cx)))
+    /// A page's name in the sidebar and the breadcrumbs.
+    pub(super) fn page_label(page: Page) -> SharedString {
+        match page {
+            Page::Overview(_) => t!("app-nav-overview").into(),
+            Page::Wishes(WishPage::History(pool)) => pool.short_name().into(),
+            Page::Archive(ArchivePage::Characters) => t!("app-nav-characters").into(),
+            Page::Archive(ArchivePage::Weapons) => t!("app-nav-weapons").into(),
+            Page::Archive(ArchivePage::Resources) => t!("app-nav-resources").into(),
+            Page::Planner => t!("app-nav-ascension").into(),
+            Page::Chronicle(ChroniclePage::Abyss) => t!("app-nav-abyss").into(),
+            Page::Chronicle(ChroniclePage::Theater) => t!("app-nav-theater").into(),
+            Page::Chronicle(ChroniclePage::Diary) => t!("app-nav-diary").into(),
+            Page::Imports => t!("app-nav-import").into(),
+            Page::Settings => t!("app-nav-settings").into(),
+            Page::Credits => t!("app-nav-credits").into(),
+        }
+    }
+
+    /// A feature's pages: the wish counter's banner types with wishes, the
+    /// other features' fixed pages.
+    fn feature_pages(&self, feature: Feature, cx: &App) -> Vec<NavPage> {
+        let page = |id: &str, page: Page| NavPage {
+            id: SharedString::from(format!("nav-{id}")),
+            label: Self::page_label(page),
+            page,
         };
-        // A feature: its header folds or unfolds its pages, and opens none.
-        let group = |feature: Feature,
-                     label: String,
-                     icon: Icon,
-                     items: Vec<NavItem>,
-                     cx: &mut Context<Self>| {
-            NavGroup::new(
-                SharedString::from(format!("nav-group-{feature:?}")),
-                label,
+        match feature {
+            Feature::Wishes => self
+                .pools(cx)
+                .into_iter()
+                .map(|pool| page(pool.as_str(), Page::Wishes(WishPage::History(pool))))
+                .collect(),
+            Feature::Archive => vec![
+                page("characters", Page::Archive(ArchivePage::Characters)),
+                page("weapons", Page::Archive(ArchivePage::Weapons)),
+                page("resources", Page::Archive(ArchivePage::Resources)),
+            ],
+            Feature::Planner => vec![page("ascension", Page::Planner)],
+            Feature::Chronicle => vec![
+                page("abyss", Page::Chronicle(ChroniclePage::Abyss)),
+                page("theater", Page::Chronicle(ChroniclePage::Theater)),
+                page("diary", Page::Chronicle(ChroniclePage::Diary)),
+            ],
+        }
+    }
+
+    pub(super) fn render_sidebar(&self, collapsed: bool, cx: &mut Context<Self>) -> AnyElement {
+        // An entry of the app's own: an icon and a name, or its icon alone in
+        // the rail.
+        let entry = |id: &str, page: Page, icon: Icon, cx: &mut Context<Self>| {
+            NavItem::new(
+                SharedString::from(format!("nav-{id}")),
+                Self::page_label(page),
                 icon,
             )
-            .current(self.page.feature() == Some(feature))
-            .expanded(!self.collapsed.contains(&feature))
-            .items(items)
-            .on_click(cx.listener(move |this, _, _, cx| this.toggle_group(feature, cx)))
+            .active(self.page == page)
+            .rail(collapsed)
+            .on_click(cx.listener(move |this, _, _, cx| this.navigate(page, cx)))
         };
 
         // The app's home, above the features; it opens on the tab last shown.
@@ -61,177 +137,245 @@ impl Shell {
             Icon::new(IconName::LayoutDashboard),
         )
         .active(matches!(self.page, Page::Overview(_)))
+        .rail(collapsed)
         .on_click(cx.listener(|this, _, _, cx| this.open_overview(cx)));
-        // The wish counter: the banner types with wishes.
-        let wish_pages = self
-            .pools(cx)
+        let groups: Vec<AnyElement> = FEATURES
             .into_iter()
-            .map(|pool| {
-                nested(
-                    pool.as_str(),
-                    pool.short_name().into(),
-                    Page::Wishes(WishPage::History(pool)),
-                    cx,
-                )
+            .map(|feature| {
+                if collapsed {
+                    self.rail_group(feature, cx)
+                } else {
+                    self.group(feature, cx)
+                }
             })
             .collect();
-        let wishes = group(
-            Feature::Wishes,
-            t!("app-nav-wishes"),
-            Icon::new(gpui_kit::assets::IconName::Gem),
-            wish_pages,
-            cx,
-        );
-        // The game's characters and weapons.
-        let archive_pages = vec![
-            nested(
-                "characters",
-                t!("app-nav-characters").into(),
-                Page::Archive(ArchivePage::Characters),
+        let footer = [
+            entry(
+                "imports",
+                Page::Imports,
+                Icon::new(gpui_kit::assets::IconName::Import),
                 cx,
             ),
-            nested(
-                "weapons",
-                t!("app-nav-weapons").into(),
-                Page::Archive(ArchivePage::Weapons),
+            entry(
+                "settings",
+                Page::Settings,
+                Icon::new(IconName::Settings),
                 cx,
             ),
-            nested(
-                "resources",
-                t!("app-nav-resources").into(),
-                Page::Archive(ArchivePage::Resources),
-                cx,
-            ),
+            entry("credits", Page::Credits, Icon::new(IconName::Info), cx),
         ];
-        let archive = group(
-            Feature::Archive,
-            t!("app-nav-archive"),
-            Icon::new(IconName::BookOpen),
-            archive_pages,
-            cx,
-        );
-        let planner = group(
-            Feature::Planner,
-            t!("app-nav-planner"),
-            Icon::new(gpui_kit::assets::IconName::Calculator),
-            vec![nested(
-                "ascension",
-                t!("app-nav-ascension").into(),
-                Page::Planner,
-                cx,
-            )],
-            cx,
-        );
-
-        // What HoYoLAB shows for a while only, kept.
-        let chronicle_pages = [
-            ("abyss", t!("app-nav-abyss"), ChroniclePage::Abyss),
-            ("theater", t!("app-nav-theater"), ChroniclePage::Theater),
-            ("diary", t!("app-nav-diary"), ChroniclePage::Diary),
-        ]
-        .into_iter()
-        .map(|(id, label, page)| nested(id, label.into(), Page::Chronicle(page), cx))
-        .collect();
-        let chronicle = group(
-            Feature::Chronicle,
-            t!("app-nav-chronicle"),
-            Icon::new(gpui_kit::assets::IconName::BookMarked),
-            chronicle_pages,
-            cx,
-        );
-
-        let brand = div().h_flex().gap_2().px_1().child(
-            div()
-                .text_lg()
-                .font_weight(FontWeight::BOLD)
-                .text_color(cx.theme().sidebar_primary_foreground)
-                .child(APP_TITLE),
-        );
 
         let theme = cx.theme();
-        div()
+        // The head, as HeroUI's sidebar header: the app's mark, a 24 px
+        // square of the accent with its initial, 12 px from its name. In the
+        // rail, the mark alone.
+        let mark = div()
+            .size_6()
+            .flex_shrink_0()
+            .h_flex()
+            .justify_center()
+            .rounded(px(6.))
+            .bg(theme.primary)
+            .text_sm()
+            .font_weight(FontWeight::BOLD)
+            .text_color(theme.primary_foreground)
+            .child("G");
+        let brand = div()
+            .h_flex()
+            .gap_3()
+            .py_2()
+            .map(|this| {
+                if collapsed {
+                    this.justify_center()
+                } else {
+                    this.px_1()
+                }
+            })
+            .child(mark)
+            .when(!collapsed, |this| {
+                this.child(
+                    div()
+                        .min_w_0()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme.sidebar_foreground)
+                        .truncate()
+                        .child(APP_TITLE),
+                )
+            });
+        let head = div()
+            .v_flex()
+            .gap_2()
+            .pt_4()
+            .pb_2()
+            .map(|this| {
+                if collapsed {
+                    this.px(px(6.))
+                } else {
+                    this.px_4()
+                }
+            })
+            .child(brand);
+        // A column of entries, 2 px apart as HeroUI's menu rows: 12 px in
+        // from the sides, or centred in the rail (6 px in).
+        let column = |entries: Vec<AnyElement>| {
+            div()
+                .v_flex()
+                .gap_0p5()
+                .map(|this| {
+                    if collapsed {
+                        this.items_center().px(px(6.))
+                    } else {
+                        this.px_3()
+                    }
+                })
+                .children(entries)
+        };
+        let mut pages = vec![overview.into_any_element()];
+        pages.extend(groups);
+
+        let (from, to) = if collapsed {
+            (SIDEBAR_REMS, RAIL_REMS)
+        } else {
+            (RAIL_REMS, SIDEBAR_REMS)
+        };
+        let panel = div()
             .id("sidebar")
             .v_flex()
-            .w(gpui_kit::rems(super::SIDEBAR_REMS))
             .h_full()
             .flex_shrink_0()
+            .w(rems(to))
+            .overflow_hidden()
+            // HeroUI's default sidebar, set apart by a hairline at its right
+            // edge (`sidebar.border`), on the surfaces' colour (`sidebar`).
             .bg(theme.sidebar)
             .text_color(theme.sidebar_foreground)
             .border_r_1()
             .border_color(theme.sidebar_border)
-            .child(
-                div()
-                    .v_flex()
-                    .gap_4()
-                    .px_3()
-                    .pt_4()
-                    .pb_2()
-                    .child(brand)
-                    .when(has_accounts, |this| {
-                        this.child(
-                            picker("account", &self.account_select)
-                                .accessibility_label(t!("app-account"))
-                                .menu_width(gpui_kit::rems(14.5)),
-                        )
-                    }),
-            )
+            .child(head)
             .child(
                 div()
                     .id("sidebar-pages")
                     .flex_1()
                     .min_h_0()
+                    .py_1()
                     .overflow_y_scrollbar()
-                    .child(
-                        div()
-                            .v_flex()
-                            .gap_1()
-                            .px_3()
-                            .child(overview)
-                            .child(wishes)
-                            .child(archive)
-                            .child(planner)
-                            .child(chronicle),
-                    ),
+                    .child(column(pages)),
             )
             .child(
                 div()
-                    .v_flex()
-                    .gap_1()
-                    .px_3()
-                    .py_3()
-                    .child(item(
-                        "imports",
-                        t!("app-nav-import").into(),
-                        Icon::new(gpui_kit::assets::IconName::Import),
-                        Page::Imports,
-                        cx,
-                    ))
-                    .child(item(
-                        "settings",
-                        t!("app-nav-settings").into(),
-                        Icon::new(IconName::Settings),
-                        Page::Settings,
-                        cx,
-                    ))
-                    .child(item(
-                        "credits",
-                        t!("app-nav-credits").into(),
-                        Icon::new(IconName::Info),
-                        Page::Credits,
-                        cx,
-                    )),
-            )
+                    .pt_2()
+                    .pb_4()
+                    .child(column(footer.map(IntoElement::into_any_element).into())),
+            );
+        // The width slides once the user folds or unfolds it, not when the
+        // window opens; at once when the system asks for less motion.
+        if self.sidebar_toggles > 0 && !cx.reduce_motion() {
+            panel
+                .with_animation(
+                    ("sidebar-width", self.sidebar_toggles),
+                    Animation::new(SLIDE).with_easing(ease_out_quint()),
+                    move |this, delta| this.w(rems(from + (to - from) * delta)),
+                )
+                .into_any_element()
+        } else {
+            panel.into_any_element()
+        }
     }
-}
 
-/// An entry of the account picker: its name (and UID), standing for its id.
-pub(super) fn account_option(summary: &AccountSummary) -> PickerItem<AccountId> {
-    let account = &summary.account;
-    // An account named after its UID (the default for a game import) shows
-    // it once.
-    let title = match &account.uid {
-        Some(uid) if *uid != account.label => format!("{} · {uid}", account.label),
-        _ => account.label.clone(),
-    };
-    PickerItem::new(title, account.id)
+    /// A feature in the unfolded sidebar: its header folds or unfolds its
+    /// pages, and opens none.
+    fn group(&self, feature: Feature, cx: &mut Context<Self>) -> AnyElement {
+        let items = self
+            .feature_pages(feature, cx)
+            .into_iter()
+            .map(|NavPage { id, label, page }| {
+                NavItem::nested(id, label)
+                    .active(self.page == page)
+                    .on_click(cx.listener(move |this, _, _, cx| this.navigate(page, cx)))
+            })
+            .collect::<Vec<_>>();
+        NavGroup::new(
+            SharedString::from(format!("nav-group-{feature:?}")),
+            feature_label(feature),
+            feature_icon(feature),
+        )
+        .current(self.page.feature() == Some(feature))
+        .expanded(!self.collapsed.contains(&feature))
+        .items(items)
+        .on_click(cx.listener(move |this, _, _, cx| this.toggle_group(feature, cx)))
+        .into_any_element()
+    }
+
+    /// A feature in the rail: its icon, which opens a menu of its pages beside
+    /// it, its name in a tooltip and over the menu.
+    fn rail_group(&self, feature: Feature, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme();
+        let current = self.page.feature() == Some(feature);
+        let (fill, text) = if current {
+            (theme.sidebar_primary, theme.sidebar_primary_foreground)
+        } else {
+            (theme.transparent, theme.sidebar_foreground)
+        };
+        let round = wish_ui::theme::inner_radius(cx);
+        let muted = theme.muted_foreground;
+        let icon_color = if current { text } else { muted };
+        let label = feature_label(feature);
+        let id = SharedString::from(format!("rail-{feature:?}"));
+        let trigger = nav_button(id.clone(), text, cx)
+            .size_9()
+            .rounded(round)
+            .accessibility_label(label.clone())
+            .tooltip(label.clone())
+            .child(
+                div()
+                    .size_full()
+                    .h_flex()
+                    .justify_center()
+                    .child(nav_icon(feature_icon(feature), icon_color)),
+            );
+        let pages = self.feature_pages(feature, cx);
+        let (shell, shown) = (cx.entity().downgrade(), self.page);
+        let menu = move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+            let popover = cx.entity();
+            div()
+                .v_flex()
+                .gap_0p5()
+                .w(rems(13.))
+                .child(
+                    div()
+                        .px_3()
+                        .py_1()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(muted)
+                        .child(label.clone()),
+                )
+                .children(pages.iter().map(|NavPage { id, label, page }| {
+                    let (page, shell, popover) = (*page, shell.clone(), popover.clone());
+                    NavItem::nested(id.clone(), label.clone())
+                        .unindented()
+                        .active(shown == page)
+                        .on_click(move |_, window, cx| {
+                            shell.update(cx, |shell, cx| shell.navigate(page, cx)).ok();
+                            popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+                        })
+                }))
+        };
+        div()
+            .size_9()
+            .flex_shrink_0()
+            .rounded(round)
+            .bg(fill)
+            .child(
+                Popover::new(id)
+                    .anchor(Anchor::LeftCenter)
+                    .offset(gpui_kit::px(12.))
+                    .trigger(trigger)
+                    .p_1p5()
+                    .rounded(cx.theme().radius_lg)
+                    .content(menu),
+            )
+            .into_any_element()
+    }
 }

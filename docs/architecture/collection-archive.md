@@ -54,8 +54,13 @@ graph LR
   (it holds another weapon in the game: a swap moves the copies rather than adding two); else a new copy.
 - `Store::apply_hoyolab(target, game, …)` gives the chosen account the UID and the server (or makes the new
   one), works the plan out again against the stored collection, and writes it in one transaction after a
-  `before-sync` backup, with the chronicle's periods ([chronicle.md](chronicle.md)). `Store::apply_sync` is the
-  same without a chronicle.
+  `before-sync` backup, with the chronicle's periods ([chronicle.md](chronicle.md)) and what HoYoLAB said of the
+  player (`account_profiles`: the nickname, and the profile picture when the summary gave one on HoYoverse's
+  servers; a summary HoYoLAB refuses leaves the account without a picture, never the sync without its
+  characters). `Store::apply_sync` is the same without a chronicle nor a picture.
+- An account still named after its UID (as the game import names a new one) takes the game's nickname
+  (`collection::nickname_label`); a name the player gave stays. The preview says so, and counts the new name and
+  a new picture as changes (`SyncChoice::changes`), so a sync with nothing else to change can still bring them.
 
 ### A GOOD file (`collection/good.rs`)
 

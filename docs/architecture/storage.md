@@ -44,6 +44,7 @@ erDiagram
     accounts ||--o{ owned_weapons : owns
     accounts ||--o| battle_pass : has
     accounts ||--o{ chronicle : keeps
+    accounts ||--o| account_profiles : "HoYoLAB says"
     imports ||--o{ wishes : added
     imports ||--o{ wish_links : recorded
     imports ||--o{ manual_counters : added
@@ -150,11 +151,15 @@ What the tables hold:
 - **`chronicle`**: each Spiral Abyss and Imaginarium Theater period and each Traveler's Diary month HoYoLAB showed,
   its answer kept whole, whether the period was over when fetched (then the row never changes), and when
   ([chronicle.md](chronicle.md)). An account with a chronicle can't be removed.
+- **`account_profiles`**: what HoYoLAB said of an account's player at the last sync the player confirmed: the
+  nickname in the game and the profile picture chosen there (its https address on HoYoverse's servers). Shown
+  beside the account (`Store::account_profile`), never computed with; a sync that brings neither keeps the last.
+  Not in snapshots: the next sync brings it back. It goes with its account.
 
 | Store's files | Methods |
 | --- | --- |
 | `crates/wish-core/src/store/mod.rs` | `open` (migrate, back up), `take_changed` |
-| `crates/wish-core/src/store/accounts.rs` | `accounts`, `add_account`, `identify_account`, `rename_account`, `remove_account` |
+| `crates/wish-core/src/store/accounts.rs` | `accounts`, `account_profile`, `add_account`, `identify_account`, `rename_account`, `remove_account` |
 | `crates/wish-core/src/store/wishes.rs` | `wishes`, `manual_counters`, `links`, `known_api_ids`, `delete_manual_wishes` |
 | `crates/wish-core/src/store/import.rs` | `apply_import`, `undo_import`, `recent_imports` |
 | `crates/wish-core/src/store/plan.rs`, `inventory.rs` | the plan and the inventory, one transaction per write |
@@ -188,6 +193,7 @@ that changes one of those calls `Store::changed`, or the app keeps a stale analy
 | `008_battle_pass.sql` | each account's Battle Pass |
 | `009_battle_pass_picks.sql` | the series picked for the pass's boxes |
 | `010_chronicle.sql` | the chronicle |
+| `011_account_profiles.sql` | what HoYoLAB says of each account's player (nickname, profile picture) |
 
 Never edit a migration that shipped: add the next one and append it. A negative `user_version` (no app writes one,
 and it would skip every migration) is refused untouched (`Error::SchemaDamaged`), and a restore takes nothing below
@@ -247,8 +253,8 @@ by the app that introduces it.
 ## `settings.json`
 
 `Settings` (`crates/wish-core/src/settings.rs`): the mirror folder, the game folder, counting by hand, the resin
-options, the language, and what goes with the HoYoLAB login the keyring keeps (its game UIDs, when the chronicle
-last synced; never the login, which is in the system keyring only). They describe this computer, not the data, so they are not in the database or its
+options, the language, the sidebar folded to a rail or not, and what goes with the HoYoLAB login the keyring keeps
+(its game UIDs, when the chronicle last synced; never the login, which is in the system keyring only). They describe this computer, not the data, so they are not in the database or its
 backups. A field added later gets `#[serde(default)]`. A file that doesn't parse is set aside as
 `settings.json.<UTC time>.damaged` (the next save would otherwise replace it, and the mirror folder with it).
 

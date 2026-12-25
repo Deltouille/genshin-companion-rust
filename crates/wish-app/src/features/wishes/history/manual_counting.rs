@@ -9,10 +9,10 @@ use std::sync::Arc;
 
 use crate::app::notices::{report, report_outcome};
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, rems,
@@ -76,7 +76,7 @@ impl HistoryView {
         let title = SharedString::from(t!("history-add-title", pool = pool.display_name()));
         let item = form.read(cx).item.clone();
         let focus_once = Cell::new(true);
-        window.open_dialog(cx, move |dialog, window, cx| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, cx| {
             if focus_once.replace(false) {
                 item.focus_handle(cx).focus(window, cx);
             }

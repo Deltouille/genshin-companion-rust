@@ -10,7 +10,7 @@ use std::rc::Rc;
 use crate::app::notices::{Notice, notify};
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, WindowExt as _};
+use gpui_kit::component::{ActiveTheme as _, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, Focusable as _, FontWeight, IntoElement,
@@ -110,7 +110,7 @@ impl ImportFlow {
         let import = cx.entity().downgrade();
         let prepared = Rc::new(prepared);
         let title = SharedString::from(t!("import-title", name = format::quoted(&name)));
-        window.open_dialog(cx, move |dialog, _, cx| {
+        wish_ui::open_dialog(window, cx, move |dialog, _, cx| {
             let on_ok = {
                 let (import, prepared) = (import.clone(), prepared.clone());
                 move |_: &_, window: &mut Window, cx: &mut App| {
@@ -149,7 +149,7 @@ impl ImportFlow {
 
         let input = view.read(cx).input().clone();
         let focus_once = Cell::new(true);
-        window.open_dialog(cx, move |dialog, window, cx| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, cx| {
             if focus_once.replace(false) {
                 input.focus_handle(cx).focus(window, cx);
             }
@@ -322,7 +322,7 @@ fn preview(prepared: &PreparedImport, cx: &App) -> impl IntoElement {
 /// A dialog that reports something and only needs acknowledging.
 fn open_message(title: String, message: String, window: &mut Window, cx: &mut App) {
     let (title, message) = (SharedString::from(title), SharedString::from(message));
-    window.open_dialog(cx, move |dialog, _, _| {
+    wish_ui::open_dialog(window, cx, move |dialog, _, _| {
         dialog
             .title(title.clone())
             .child(div().text_sm().child(message.clone()))

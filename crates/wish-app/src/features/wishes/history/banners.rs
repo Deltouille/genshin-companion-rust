@@ -284,7 +284,7 @@ impl super::HistoryView {
         };
         let banners = shown.data.banners.for_pool(shown.pool);
         // As many cards a row as fit, a rem apart, as in the planner.
-        let content = crate::shell::content_width(window);
+        let content = crate::shell::content_width(window, cx);
         let room = content / window.rem_size();
         let columns =
             (((room + 1.) / (BANNER_CARD_REMS + 1.)).floor() as u16).clamp(1, BANNER_COLUMNS);

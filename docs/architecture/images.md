@@ -9,6 +9,7 @@ them; screenshots of the app (the README's) are fine.
 | --- | --- | --- |
 | banner art (only paimon.moe has it) | paimon.moe's site | `paimon/banners/…` |
 | every other image: character (wished ones included), weapon, material, element, talent and constellation icons, wish art, the primogem, Original Resin | Project Amber (`gi.yatta.moe/assets/UI/<game file>.png`) | `amber/…` |
+| a player's profile picture (after a HoYoLAB sync) | HoYoverse's own servers, at the https address HoYoLAB gave (`Remote::player_picture` refuses any other host) | `players/<hash of the address>.png` |
 | blurred backdrops of wish art | made here | `blur/<file>` |
 
 ## The parts
@@ -19,7 +20,7 @@ graph LR
     images -->|"in the cache"| path["A file path: drawn"]
     images -->|"not yet"| queue["Job queue"]
     queue --> dl["Downloader<br/><i>6 at a time, background</i>"]
-    dl -->|"wish_core::images::download"| site[("paimon.moe /<br/>Project Amber")]
+    dl -->|"wish_core::images::download"| site[("paimon.moe /<br/>Project Amber /<br/>HoYoverse")]
     dl -->|"file written"| service["ImageService notifies"]
     service --> shell["Shell redraws the window"]
     queue -->|"Job::Blur"| blur["shrink to 160 px, blur<br/><i>the image crate</i>"]

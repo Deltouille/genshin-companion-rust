@@ -3,10 +3,12 @@
 //! presentational components every page uses.
 //!
 //! Components take plain data and render it; they know nothing of the
-//! app's state, which stays in `wish-app`. The look ([`theme`]): neutral cool
-//! greys, one indigo accent for what is current or primary, the Inter
-//! typeface, item cards on their rarity tiles; one rule for corners (controls
-//! and item tiles the theme's `radius`, surfaces `radius.lg`).
+//! app's state, which stays in `wish-app`. The look ([`theme`]) follows HeroUI
+//! v3: a light grey page, white surfaces edged by a soft shadow, one blue
+//! accent for what is current or primary, the Inter typeface, item cards on
+//! their rarity tiles; buttons and chips are pills, fields and list rows take
+//! the theme's `radius`, surfaces `radius.lg`, what sits inside them
+//! [`theme::inner_radius`].
 //!
 //! The app never uses GPUI Kit's `Button`, `Select`, `Input`, `Pagination`,
 //! `ButtonGroup` or `Toggle` directly: their corners, weights and colours
@@ -45,10 +47,11 @@ pub use assets::{UiAssets, pool_icon};
 pub use components::{
     ButtonExt, CloseHandler, Donut, DonutSlice, Drawer, DrawerState, MaterialTile, MenuButton,
     NavGroup, NavItem, PageFrame, Pager, Picker, PickerEvent, PickerItem, PickerState, PityPoint,
-    Segmented, badge, big_number, button, button_style, card, card_title, confirm_destructive,
-    dialog_close_footer, dialog_footer, drawer_slide, filter_chip, form_dialog, icon_button, input,
-    item_tile, legend, menu_button, outcome_badge, picker, pity_chart, rich_text, snackbar, stat,
-    stat_label, stat_tile,
+    Segmented, avatar, badge, big_number, button, button_style, card, card_title,
+    confirm_destructive, dialog_close_footer, dialog_footer, drawer_slide, filter_chip,
+    form_dialog, icon_button, input, item_tile, legend, menu_button, nav_button, nav_icon,
+    open_dialog, outcome_badge, picker, pity_chart, rich_text, snackbar, stat, stat_label,
+    stat_tile,
 };
 
 use gpui_kit::App;

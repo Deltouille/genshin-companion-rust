@@ -222,8 +222,8 @@ fn section(title: String, content: impl IntoElement, cx: &App) -> Div {
 
 /// The width a card's content has on the page, in rems: the page's less the
 /// card's padding.
-fn card_room(window: &Window) -> f32 {
-    crate::shell::content_width(window) / window.rem_size() - 2.5
+fn card_room(window: &Window, cx: &App) -> f32 {
+    crate::shell::content_width(window, cx) / window.rem_size() - 2.5
 }
 
 /// A grid of `count` tiles at least `min_rems` wide in `room` rems, in rows

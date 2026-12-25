@@ -65,7 +65,7 @@ pub(super) fn wishes_tab(
     // row as fit, in rows as even as can be (four as two by two rather
     // than three and one); on a narrow page the charts stack and the key
     // figures go two by two.
-    let room = crate::shell::content_width(window) / window.rem_size();
+    let room = crate::shell::content_width(window, cx) / window.rem_size();
     let fit = ((room + 1.) / (POOL_CARD_REMS + 1.)).floor().max(1.) as usize;
     let card_columns = even_columns(pools.len(), fit) as u16;
     let wide = room > 52.;

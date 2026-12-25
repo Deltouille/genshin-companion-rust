@@ -13,7 +13,7 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, WindowExt as _};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::{
     AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
@@ -311,7 +311,7 @@ impl CustomForm {
                         .col_end(column + 1)
                         .row_start(row)
                         .row_end(row + 3)
-                        .rounded(theme.radius_lg)
+                        .rounded(wish_ui::theme::inner_radius(cx))
                         .cursor_pointer()
                         .hover(|style| style.bg(theme.muted))
                         .on_click(
@@ -520,7 +520,7 @@ impl PlannerView {
             (entry.id, goal, weapon_goal)
         });
         let dialog_form = form.clone();
-        window.open_dialog(cx, move |dialog, window, _| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             let (form, view) = (dialog_form.clone(), view.clone());
             form_dialog(dialog)
                 .title(title.clone())

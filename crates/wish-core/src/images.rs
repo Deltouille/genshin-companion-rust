@@ -2,7 +2,8 @@
 //! ours to redistribute, so the app does not ship them. Each is downloaded on
 //! first use from the fan sites that already serve them, then kept in the
 //! image cache ([`AppPaths::image_cache`]): Project Amber for every image but
-//! the banners' art, which only paimon.moe has.
+//! the banners' art, which only paimon.moe has, and a player's profile
+//! picture, which HoYoverse's own servers serve at the address HoYoLAB gives.
 //!
 //! [`AppPaths::image_cache`]: crate::AppPaths::image_cache
 
@@ -25,6 +26,9 @@ use crate::planner::PlannerData;
 const PAIMON: &str = "https://paimon.moe/images";
 /// Project Amber's copy of the game's UI images, by the game's file names.
 const AMBER: &str = "https://gi.yatta.moe/assets/UI";
+/// HoYoverse's own hosts, where HoYoLAB's profile pictures are: a picture
+/// elsewhere is not fetched.
+const HOYOVERSE_HOSTS: [&str; 3] = ["hoyoverse.com", "hoyolab.com", "mihoyo.com"];
 /// No image of the game comes near; a bigger answer is not an image.
 const MAX_BYTES: u64 = 16 * 1024 * 1024;
 /// Beside an image none of its sites has: `<file>.missing`, empty.
@@ -45,8 +49,8 @@ pub fn missing_marker(file: &str) -> Option<&str> {
 /// An image the app shows: where the cache keeps it, and where it comes from.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Remote {
-    /// Its path in the image cache, `/`-separated: `paimon/banners/…` or
-    /// `amber/…`.
+    /// Its path in the image cache, `/`-separated: `paimon/banners/…`,
+    /// `amber/…` or `players/…`.
     pub file: String,
     /// Where to download it, the first that has it.
     pub urls: Vec<String>,
@@ -89,6 +93,34 @@ impl Remote {
             remote.urls.push(format!("{AMBER}/{plain}.png"));
         }
         remote
+    }
+
+    /// A player's profile picture, at the address HoYoLAB gave
+    /// (`hoyolab::Player::picture`). Only an https address on HoYoverse's
+    /// own hosts, without a login or a port: anything else is `None`, and
+    /// never fetched. The cache names it after a hash of the address (a
+    /// picture changed in the game has another one).
+    pub fn player_picture(url: &str) -> Option<Remote> {
+        let url = Url::parse(url.trim()).ok()?;
+        let host = url.host_str()?;
+        let hoyoverse = (HOYOVERSE_HOSTS.iter()).any(|ours| {
+            host == *ours
+                || host
+                    .strip_suffix(ours)
+                    .is_some_and(|sub| sub.ends_with('.'))
+        });
+        let plain = url.port().is_none() && url.username().is_empty() && url.password().is_none();
+        if url.scheme() != "https" || !hoyoverse || !plain {
+            return None;
+        }
+        let extension = (url.path().rsplit_once('.'))
+            .map(|(_, extension)| extension.to_ascii_lowercase())
+            .filter(|extension| ["png", "jpg", "jpeg", "webp"].contains(&extension.as_str()))
+            .unwrap_or_else(|| "png".to_owned());
+        Some(Remote {
+            file: format!("players/{:016x}.{extension}", fnv1a(url.as_str())),
+            urls: vec![url.into()],
+        })
     }
 
     /// An element's icon, by its name in the data ("Cryo").
@@ -219,7 +251,7 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
         .user_agent(concat!("genshin-companion/", env!("CARGO_PKG_VERSION")))
-        // Both sites serve their files directly: a redirect would take the
+        // The sites serve their files directly: a redirect would take the
         // request (and the user's address) to a host the README doesn't name,
         // and plain http would let anyone on the way swap the image.
         .https_only(true)
@@ -310,6 +342,13 @@ pub fn in_cache(cache: &Path, file: &str) -> Result<PathBuf> {
     Ok(cache.join(path))
 }
 
+/// A stable 64-bit hash of `text` (FNV-1a), for file names.
+fn fnv1a(text: &str) -> u64 {
+    (text.bytes()).fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
 /// PNG, JPEG or WebP, by their first bytes.
 fn is_image(bytes: &[u8]) -> bool {
     bytes.starts_with(b"\x89PNG\r\n\x1a\n")
@@ -322,6 +361,34 @@ mod tests {
     use super::*;
     use crate::data::GameData;
     use crate::model::Pool;
+
+    #[test]
+    fn a_profile_picture_comes_only_from_hoyoverse_over_https() {
+        let url = "https://act-webstatic.hoyoverse.com/hk4e/e20200928calculate/item_icon/a/b.png";
+        let picture = Remote::player_picture(url).unwrap();
+        assert_eq!(picture.urls, [url]);
+        assert!(picture.file.starts_with("players/") && picture.file.ends_with(".png"));
+        // The same address, the same file; another, another.
+        assert_eq!(Remote::player_picture(url), Some(picture.clone()));
+        let other = Remote::player_picture(&url.replace("b.png", "c.png")).unwrap();
+        assert_ne!(other.file, picture.file);
+        assert!(Remote::player_picture("https://upload-os-bbs.hoyolab.com/u/1.jpg").is_some());
+        assert!(Remote::player_picture("https://hoyoverse.com/x.webp").is_some());
+
+        for refused in [
+            "http://act-webstatic.hoyoverse.com/x.png",
+            "https://example.com/x.png",
+            "https://hoyoverse.com.example.com/x.png",
+            "https://evilhoyoverse.com/x.png",
+            "https://someone@act-webstatic.hoyoverse.com/x.png",
+            "https://act-webstatic.hoyoverse.com:8443/x.png",
+            "file:///etc/passwd",
+            "",
+            "not a url",
+        ] {
+            assert_eq!(Remote::player_picture(refused), None, "{refused}");
+        }
+    }
 
     #[test]
     fn urls_follow_each_site() {

@@ -4,7 +4,6 @@
 //! dialog it shoots this way. Each one first shows the page the dialog belongs
 //! to, then asks that page's entity to open it.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::{AppContext as _, Context, Entity, Focusable as _, ParentElement as _, Window};
 use wish_core::model::{AccountId, Pool};
 use wish_core::planner::MaterialId;
@@ -202,7 +201,7 @@ impl Shell {
         let (library, session) = (self.library.clone(), self.session.clone());
         let view = cx.new(|_| GoodImport::new(library, session));
         let shown = view.clone();
-        window.open_dialog(cx, move |dialog, window, _| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             dialog
                 .title(t!("app-import-good-title"))
                 .w(window.rem_size() * 44.)
@@ -253,7 +252,7 @@ impl Shell {
         let first = view.read(cx).first_field().clone();
         let focus_once = std::cell::Cell::new(true);
         let shown = view.clone();
-        window.open_dialog(cx, move |dialog, window, cx| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, cx| {
             if focus_once.replace(false) {
                 first.focus_handle(cx).focus(window, cx);
             }

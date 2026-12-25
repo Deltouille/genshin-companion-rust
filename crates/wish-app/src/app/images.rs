@@ -332,6 +332,12 @@ impl Images {
     pub fn material(&self, material: &Material) -> Option<ImageSource> {
         self.get(Remote::amber(material.icon.as_deref()?))
     }
+
+    /// A player's profile picture, at the address HoYoLAB gave (one
+    /// elsewhere than on HoYoverse's servers is never fetched).
+    pub fn player_picture(&self, url: &str) -> Option<ImageSource> {
+        self.get(Remote::player_picture(url)?)
+    }
 }
 
 /// Adds the files under `dir` to `state`, as `/`-separated paths after `prefix`.

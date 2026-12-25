@@ -14,8 +14,8 @@ use super::{Store, account_from_row};
 use crate::archive::ArchiveData;
 use crate::chronicle::{Record, RecordsPlan};
 use crate::collection::{
-    Change, Collection, GoodFile, GoodPlan, OwnedCharacter, OwnedWeapon, SyncPlan, plan_good,
-    plan_sync,
+    Change, Collection, GoodFile, GoodPlan, OwnedCharacter, OwnedWeapon, SyncPlan, nickname_label,
+    plan_good, plan_sync,
 };
 use crate::error::{Error, Result};
 use crate::model::{Account, AccountId, Server};
@@ -151,18 +151,24 @@ impl Store {
         planner: &PlannerData,
         archive: &ArchiveData,
     ) -> Result<(AccountId, SyncPlan, PathBuf)> {
-        let synced = self.apply_hoyolab(target, game, details, &[], planner, archive)?;
+        let synced = self.apply_hoyolab(target, game, None, details, &[], planner, archive)?;
         Ok((synced.account, synced.plan, synced.backup))
     }
 
-    /// [`Store::apply_sync`], and the chronicle's `records` HoYoLAB showed
-    /// written in the same transaction: periods not kept yet added, one
-    /// kept while under way replaced by a newer fetch, one kept once over
-    /// left as it is.
+    /// [`Store::apply_sync`], and in the same transaction the chronicle's
+    /// `records` HoYoLAB showed (periods not kept yet added, one kept while
+    /// under way replaced by a newer fetch, one kept once over left as it
+    /// is) and what it said of the player: the nickname, and the profile
+    /// `picture` when it gave one (a sync without keeps the last).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what a sync brings and the data it is read with, each its own"
+    )]
     pub fn apply_hoyolab(
         &mut self,
         target: Option<AccountId>,
         game: &hoyolab::GameAccount,
+        picture: Option<&str>,
         details: &[hoyolab::CharacterDetail],
         records: &[Record],
         planner: &PlannerData,
@@ -175,6 +181,7 @@ impl Store {
         let plan = plan_sync(details, &read_collection(&tx, account)?, planner, archive);
         write_sync(&tx, account, &plan, &now)?;
         let records = write_records(&tx, account, records)?;
+        write_profile(&tx, account, &game.nickname, picture, &now)?;
         tx.commit()?;
         // The account may be new, or have taken a server.
         self.changed(account);
@@ -351,6 +358,13 @@ fn sync_account(
             }
         },
     };
+    // An account still named after the UID takes the game's nickname.
+    if let Some(label) = nickname_label(&account, game) {
+        tx.execute(
+            "UPDATE accounts SET label = ?1 WHERE id = ?2",
+            params![account_label(&label)?, account.id],
+        )?;
+    }
     if account.server.is_none() && server.is_some() {
         tx.execute(
             "UPDATE accounts SET server = ?1 WHERE id = ?2",
@@ -358,6 +372,29 @@ fn sync_account(
         )?;
     }
     Ok(account.id)
+}
+
+/// Keeps what HoYoLAB said of `account`'s player: its `nickname` in the
+/// game, and the profile `picture` when it gave one; either missing keeps
+/// the one kept before.
+fn write_profile(
+    tx: &Transaction,
+    account: AccountId,
+    nickname: &str,
+    picture: Option<&str>,
+    now: &str,
+) -> Result<()> {
+    let nickname = Some(nickname.trim()).filter(|nickname| !nickname.is_empty());
+    tx.execute(
+        "INSERT INTO account_profiles (account_id, nickname, picture, synced_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (account_id) DO UPDATE SET
+             nickname = coalesce(excluded.nickname, nickname),
+             picture = coalesce(excluded.picture, picture),
+             synced_at = excluded.synced_at",
+        params![account.0, nickname, picture, now],
+    )?;
+    Ok(())
 }
 
 /// What `account` owns, read through `conn` (a transaction too).

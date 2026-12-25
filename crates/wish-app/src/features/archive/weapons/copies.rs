@@ -36,7 +36,7 @@ pub(super) struct CopyControls {
 }
 
 impl WeaponsView {
-    /// The account whose weapons are shown: the sidebar's.
+    /// The account whose weapons are shown: the account menu's.
     pub(super) fn account(&self, cx: &App) -> Option<AccountId> {
         self.session.read(cx).account()
     }

@@ -8,9 +8,9 @@
 use std::sync::LazyLock;
 
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::link::Link;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::{
     App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
     UniformListScrollHandle, Window, div, rems, uniform_list,
@@ -50,7 +50,7 @@ impl RenderOnce for Credits {
         let license = |text: &str| {
             div()
                 .p_4()
-                .rounded(theme.radius_lg)
+                .rounded(wish_ui::theme::inner_radius(cx))
                 .bg(theme.muted)
                 .text_xs()
                 .font_family(theme.mono_font_family.clone())
@@ -177,7 +177,7 @@ impl RenderOnce for Credits {
 /// lays out only those in view.
 pub(crate) fn open_licenses(window: &mut Window, cx: &mut App) {
     let scroll = UniformListScrollHandle::new();
-    window.open_dialog(cx, move |dialog, window, cx| {
+    wish_ui::open_dialog(window, cx, move |dialog, window, cx| {
         let theme = cx.theme();
         let (mono, color) = (theme.mono_font_family.clone(), theme.foreground);
         let rem = window.rem_size();
@@ -208,7 +208,7 @@ pub(crate) fn open_licenses(window: &mut Window, cx: &mut App) {
                     .relative()
                     .h(rem * 32.)
                     .p_3()
-                    .rounded(theme.radius_lg)
+                    .rounded(wish_ui::theme::inner_radius(cx))
                     .bg(theme.muted)
                     .child(lines)
                     .vertical_scrollbar(&scroll),

@@ -6,7 +6,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{BackupReason, Store, account_from_row};
 use crate::error::{Error, Result};
-use crate::model::{Account, AccountId, Server};
+use crate::model::{Account, AccountId, AccountProfile, Server};
 
 impl Store {
     /// Every account, oldest first.
@@ -30,6 +30,25 @@ impl Store {
             )
             .optional()?
             .ok_or(Error::UnknownAccount(id))
+    }
+
+    /// What HoYoLAB said of `account`'s player at its last sync (nothing
+    /// before one).
+    pub fn account_profile(&self, account: AccountId) -> Result<AccountProfile> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT nickname, picture FROM account_profiles WHERE account_id = ?1",
+                [account.0],
+                |row| {
+                    Ok(AccountProfile {
+                        nickname: row.get(0)?,
+                        picture: row.get(1)?,
+                    })
+                },
+            )
+            .optional()?
+            .unwrap_or_default())
     }
 
     /// Adds an account by hand (a player who imports no wishes, or not yet):
@@ -114,7 +133,7 @@ impl Store {
 
     /// Removes an account that has no wishes (one added by mistake, or the
     /// "Main" a GOOD import made, no longer wanted), with its collection,
-    /// plan and inventory, after a backup, in one transaction. An account
+    /// plan, inventory and what HoYoLAB said of its player, after a backup, in one transaction. An account
     /// with wishes, counters or imports in the history, or a chronicle, is
     /// refused: the wish history and what HoYoLAB no longer shows are the
     /// data the app keeps, and undoing an import needs its account.
@@ -136,6 +155,7 @@ impl Store {
         // A plan entry's custom costs and materials go with it (ON DELETE
         // CASCADE).
         for table in [
+            "account_profiles",
             "battle_pass",
             "plan_entries",
             "inventory",

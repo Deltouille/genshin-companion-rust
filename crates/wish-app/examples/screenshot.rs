@@ -266,6 +266,7 @@ fn main() -> Result<()> {
                 level: 60,
                 game_biz: "hk4e_global".to_owned(),
             },
+            picture: None,
             details: Vec::new(),
             records,
             choices: Vec::new(),
@@ -289,6 +290,110 @@ fn main() -> Result<()> {
             cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(page, cx)));
             cx.run_until_parked();
             shoot(&mut cx, format!("{name}-{mode_name}"))?;
+        }
+
+        // A click at `at`, then Escape, as the player would.
+        let click = |cx: &mut HeadlessAppContext, at: gpui_kit::Point<gpui_kit::Pixels>| {
+            cx.update_window(window, |_, window, cx| {
+                for event in [
+                    gpui_kit::PlatformInput::MouseDown(gpui_kit::MouseDownEvent {
+                        button: gpui_kit::MouseButton::Left,
+                        position: at,
+                        modifiers: gpui_kit::Modifiers::default(),
+                        click_count: 1,
+                        first_mouse: false,
+                    }),
+                    gpui_kit::PlatformInput::MouseUp(gpui_kit::MouseUpEvent {
+                        button: gpui_kit::MouseButton::Left,
+                        position: at,
+                        modifiers: gpui_kit::Modifiers::default(),
+                        click_count: 1,
+                    }),
+                ] {
+                    window.dispatch_event(event, cx);
+                }
+            })
+        };
+        let escape = |cx: &mut HeadlessAppContext| {
+            cx.update_window(window, |_, window, cx| {
+                window.dispatch_event(
+                    gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
+                        keystroke: gpui_kit::Keystroke::parse("escape").expect("a keystroke"),
+                        is_held: false,
+                        prefer_character_input: false,
+                    }),
+                    cx,
+                );
+            })
+        };
+
+        // The account menu, opened over the overview by a click on the
+        // avatar (the navbar's last 36 px button, 24 px in from the edge),
+        // then Switch Account.
+        cx.update(|cx| {
+            shell.update(cx, |shell, cx| {
+                shell.navigate(Page::Overview(OverviewTab::Wishes), cx)
+            })
+        });
+        cx.run_until_parked();
+        let width = cx.update_window(window, |_, window, _| window.viewport_size().width)?;
+        click(
+            &mut cx,
+            gpui_kit::point(width - gpui_kit::px(42.), gpui_kit::px(32.)),
+        )?;
+        shoot(&mut cx, format!("account-menu-{mode_name}"))?;
+        escape(&mut cx)?;
+        cx.update_window(window, |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.open_account_switch(window, cx))
+        })?;
+        // The dialog fades in.
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(400));
+            cx.advance_clock(Duration::from_millis(400));
+            cx.update_window(window, |_, window, _| window.refresh())?;
+            cx.run_until_parked();
+        }
+        shoot(&mut cx, format!("account-switch-{mode_name}"))?;
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))?;
+        cx.advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+
+        // The sidebar folded to its rail, on two pages, then a feature's menu
+        // of pages opened from it; unfolded again after, so the data folder's
+        // settings end as they began.
+        if only.as_ref().is_none_or(|only| {
+            only.iter()
+                .any(|prefix| "rail".starts_with(prefix.as_str()) || prefix.starts_with("rail"))
+        }) {
+            let slide = |cx: &mut HeadlessAppContext| -> Result<()> {
+                for _ in 0..3 {
+                    std::thread::sleep(Duration::from_millis(100));
+                    cx.advance_clock(Duration::from_millis(100));
+                    cx.update_window(window, |_, window, _| window.refresh())?;
+                    cx.run_until_parked();
+                }
+                Ok(())
+            };
+            cx.update(|cx| shell.update(cx, |shell, cx| shell.toggle_sidebar(cx)));
+            for (name, page) in [
+                ("rail-overview", Page::Overview(OverviewTab::Wishes)),
+                ("rail-planner", Page::Planner),
+            ] {
+                cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(page, cx)));
+                slide(&mut cx)?;
+                shoot(&mut cx, format!("{name}-{mode_name}"))?;
+            }
+            // A click on the wish counter's icon, the rail's second entry
+            // (under the mark, 64 px, and the Overview, 4 + 36 + 2 px).
+            click(
+                &mut cx,
+                gpui_kit::point(gpui_kit::px(24.), gpui_kit::px(124.)),
+            )?;
+            slide(&mut cx)?;
+            shoot(&mut cx, format!("rail-menu-{mode_name}"))?;
+            escape(&mut cx)?;
+            cx.update(|cx| shell.update(cx, |shell, cx| shell.toggle_sidebar(cx)));
+            slide(&mut cx)?;
         }
 
         cx.update(|cx| {

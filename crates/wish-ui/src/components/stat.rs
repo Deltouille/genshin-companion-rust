@@ -22,7 +22,7 @@ pub fn stat_tile(
         .gap_4()
         .px_4()
         .py_3()
-        .rounded(theme.radius_lg)
+        .rounded(crate::theme::inner_radius(cx))
         .bg(theme.muted)
         .child(
             div()

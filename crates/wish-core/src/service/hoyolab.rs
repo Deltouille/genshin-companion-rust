@@ -1,5 +1,5 @@
 //! Syncing from HoYoLAB: every Genshin account behind the player's cookie,
-//! its characters' details and its chronicle (the Spiral Abyss, the
+//! its player's profile picture, its characters' details and its chronicle (the Spiral Abyss, the
 //! Imaginarium Theater and the Traveler's Diary HoYoLAB still shows), and
 //! what a sync would change in each app account it can go to. Writing one is
 //! [`Store::apply_hoyolab`](crate::store::Store::apply_hoyolab), once the
@@ -16,8 +16,10 @@ use hoyolab::{CharacterDetail, Client, Cookie, GameAccount, Transport};
 use super::lock;
 use crate::archive::ArchiveData;
 use crate::chronicle::{Record, RecordsPlan};
+use crate::collection::nickname_label;
 use crate::collection::{Collection, SyncPlan, plan_sync};
 use crate::error::{Error, Result};
+use crate::images::Remote;
 use crate::import::api::pause;
 use crate::model::{Account, AccountId, Server};
 use crate::planner::PlannerData;
@@ -31,6 +33,9 @@ const MAX_LOG_PAGES: u32 = 30;
 #[derive(Clone, Debug)]
 pub struct Fetched {
     pub account: GameAccount,
+    /// The profile picture chosen in the game: its address on HoYoverse's
+    /// servers, when the Battle Chronicle's summary gave one there.
+    pub picture: Option<String>,
     pub details: Vec<CharacterDetail>,
     /// The chronicle's periods it still shows, each kept whole.
     pub records: Vec<Record>,
@@ -41,6 +46,8 @@ pub struct Fetched {
 #[derive(Clone, Debug)]
 pub struct HoyolabAccount {
     pub account: GameAccount,
+    /// See [`Fetched::picture`].
+    pub picture: Option<String>,
     pub details: Vec<CharacterDetail>,
     pub records: Vec<Record>,
     /// Where the sync can go, each with what it would change there: the
@@ -58,6 +65,23 @@ pub struct SyncChoice {
     pub target: Option<Account>,
     pub plan: SyncPlan,
     pub records: RecordsPlan,
+    /// The name the account takes: the game's nickname, when it is still
+    /// named after the UID ([`nickname_label`]).
+    pub renamed: Option<String>,
+    /// Whether the account gets a profile picture it didn't have (a new one,
+    /// or another than the one kept).
+    pub new_picture: bool,
+}
+
+impl SyncChoice {
+    /// How many things the sync changes there: the collection's and the
+    /// chronicle's changes, the name, the picture.
+    pub fn changes(&self) -> usize {
+        self.plan.changes()
+            + self.records.changes()
+            + usize::from(self.renamed.is_some())
+            + usize::from(self.new_picture)
+    }
 }
 
 /// What a sync asks HoYoLAB for.
@@ -92,19 +116,22 @@ pub fn fetch(
     let client = Client::new(cookie, transport);
     let mut fetched = Vec::new();
     for account in client.game_accounts()? {
-        let details = match wanted {
+        let (details, picture) = match wanted {
             Wanted::Everything => {
                 stop()?;
                 let characters = client.characters(&account)?;
                 let ids: Vec<u32> = characters.iter().map(|c| c.id).collect();
                 stop()?;
-                client.character_details(&account, &ids)?
+                let details = client.character_details(&account, &ids)?;
+                wait()?;
+                (details, picture(&client, &account))
             }
-            Wanted::Chronicle => Vec::new(),
+            Wanted::Chronicle => (Vec::new(), None),
         };
         let records = chronicle(&client, &account, &wait, fetched_at)?;
         fetched.push(Fetched {
             account,
+            picture,
             details,
             records,
         });
@@ -113,6 +140,17 @@ pub fn fetch(
         return Err(hoyolab::Error::NoGameAccount.into());
     }
     Ok(fetched)
+}
+
+/// The profile picture `account`'s player chose in the game, from the
+/// Battle Chronicle's summary: only an address on HoYoverse's own servers
+/// ([`Remote::player_picture`]). A nicety: a summary HoYoLAB won't give
+/// leaves the account without a picture, never the sync without its
+/// characters.
+fn picture(client: &Client, account: &GameAccount) -> Option<String> {
+    let picture = client.player(account).ok()?.picture;
+    let picture = picture.trim();
+    Remote::player_picture(picture).map(|_| picture.to_owned())
 }
 
 /// `account`'s chronicle as HoYoLAB shows it: the Abyss's two periods, the
@@ -178,27 +216,36 @@ pub fn preview(
 ) -> Result<HoyolabAccount> {
     let Fetched {
         account,
+        picture,
         details,
         records,
     } = fetched;
     let targets = store.sync_targets(&account.uid, shown)?;
     let choices = (targets.targets.into_iter())
         .map(|target| {
-            let (current, stored) = match &target {
-                Some(target) => (store.collection(target.id)?, store.chronicle(target.id)?),
-                None => (Collection::default(), Vec::new()),
+            let (current, stored, kept_picture) = match &target {
+                Some(target) => (
+                    store.collection(target.id)?,
+                    store.chronicle(target.id)?,
+                    store.account_profile(target.id)?.picture,
+                ),
+                None => (Collection::default(), Vec::new(), None),
             };
             let plan = plan_sync(&details, &current, planner, archive);
             let records = RecordsPlan::new(&records, &stored);
+            let renamed = (target.as_ref()).and_then(|target| nickname_label(target, &account));
             Ok(SyncChoice {
                 target,
                 plan,
                 records,
+                renamed,
+                new_picture: picture.is_some() && picture != kept_picture,
             })
         })
         .collect::<Result<_>>()?;
     Ok(HoyolabAccount {
         account,
+        picture,
         details,
         records,
         choices,

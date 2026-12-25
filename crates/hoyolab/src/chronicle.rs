@@ -116,7 +116,11 @@ impl Client<'_> {
 }
 
 /// A Battle Chronicle address with the account in its query.
-fn record_url(account: &GameAccount, endpoint: &str, extra: &[(&str, &str)]) -> Result<String> {
+pub(crate) fn record_url(
+    account: &GameAccount,
+    endpoint: &str,
+    extra: &[(&str, &str)],
+) -> Result<String> {
     let uid = role_id(account)?.to_string();
     let params = [
         ("role_id", uid.as_str()),

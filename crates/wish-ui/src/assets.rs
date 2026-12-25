@@ -28,7 +28,10 @@ gpui_kit::assets::icon_assets!(
         CloudDownload,
         UserPlus,
         Ticket,
-        BookMarked
+        BookMarked,
+        ArrowLeftRight,
+        UserPen,
+        UserRound
     ]
 );
 
@@ -76,6 +79,9 @@ mod tests {
             IconName::Calculator,
             IconName::Circle,
             IconName::GripVertical,
+            IconName::ArrowLeftRight,
+            IconName::UserPen,
+            IconName::UserRound,
         ] {
             let path = gpui_kit::component::IconNamed::path(icon);
             assert!(

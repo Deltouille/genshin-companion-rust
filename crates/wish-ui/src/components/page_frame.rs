@@ -78,7 +78,7 @@ impl RenderOnce for PageFrame {
             Some(width) => content.w_full().max_w(width).mx_auto(),
             None => content,
         };
-        let header = div().px_6().pt_5().pb_2().child(column(
+        let header = div().px_6().pt_6().pb_2().child(column(
             div()
                 .v_flex()
                 .gap_3()
@@ -91,11 +91,11 @@ impl RenderOnce for PageFrame {
                                 .v_flex()
                                 .flex_1()
                                 .min_w_0()
-                                .gap_1()
+                                .gap_2()
                                 .child(
                                     div()
-                                        .text_2xl()
-                                        .font_weight(FontWeight::BOLD)
+                                        .text_xl()
+                                        .font_weight(FontWeight::SEMIBOLD)
                                         .child(self.title),
                                 )
                                 .when_some(self.subtitle, |this, subtitle| {

@@ -45,7 +45,7 @@ use wish_core::import::game_cache::{self, FoundLink};
 use wish_core::import::{
     self, ImportBatch, ImportRecord, ImportReport, PreparedImport, UndoReport,
 };
-use wish_core::model::{Account, AccountId, Server, WishId};
+use wish_core::model::{Account, AccountId, AccountProfile, Server, WishId};
 use wish_core::planner::{BattlePass, CustomItem, Inventory, PlanEntry, PlanTarget, PlannerData};
 use wish_core::service::export::ExportSummary;
 use wish_core::service::{self, lock};
@@ -86,6 +86,9 @@ pub enum LoadState {
 pub struct AccountSummary {
     pub account: Account,
     pub analysis: Arc<Analysis>,
+    /// What HoYoLAB said of its player at its last sync: the nickname in the
+    /// game, the profile picture.
+    pub profile: AccountProfile,
 }
 
 /// What one account owns and plans, as the player entered it.
@@ -539,7 +542,12 @@ fn load(store: &mut Store, data: &GameData, analyses: &Mutex<Analyses>) -> Resul
             continue;
         }
         all_holdings.insert(account.id, holdings);
-        accounts.push(AccountSummary { account, analysis });
+        let profile = store.account_profile(account.id)?;
+        accounts.push(AccountSummary {
+            account,
+            analysis,
+            profile,
+        });
     }
     let backups = store.backups()?;
     Ok(Loaded {

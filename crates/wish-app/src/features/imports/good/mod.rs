@@ -252,7 +252,7 @@ impl GoodImport {
                         .id("good-changes")
                         .max_h(rems(20.))
                         .overflow_y_scrollbar()
-                        .rounded(theme.radius_lg)
+                        .rounded(wish_ui::theme::inner_radius(cx))
                         .bg(theme.muted)
                         .child(div().v_flex().gap_3().p_3().text_sm().children(sections)),
                 )

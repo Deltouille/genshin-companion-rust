@@ -75,7 +75,7 @@ pub(super) fn characters_tab(tab: CharactersTab, window: &mut Window, cx: &mut A
         );
     }
     let stats = CharacterStats::of(owned, planner, archive);
-    let room = card_room(window);
+    let room = card_room(window, cx);
     let foreground = cx.theme().foreground;
     let count = |n: usize| format::count(n as u64);
     let of = |tally: Tally| t!("overview-of", total = tally.total);

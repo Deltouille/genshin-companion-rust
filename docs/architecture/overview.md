@@ -131,7 +131,7 @@ A feature has a piece in each layer. Following one is the quickest way into the 
 | Collection | `collection/` | `store/collection.rs`, `store/merge.rs` | `library/collection.rs` | `archive/characters/collection.rs`, `archive/weapons/copies.rs`, `overview/` |
 | Archive | `archive.rs`, `planner/data.rs` | none (game data only) | `library/mod.rs` (accessors) | `archive/` |
 | Chronicle | `chronicle.rs`, `service/hoyolab.rs` | `store/chronicle.rs`, `store/merge.rs` | `library/data.rs` (the sync), `library/mod.rs` (accessors) | `chronicle/` |
-| Accounts | `model.rs` (`Account`, `Server`) | `store/accounts.rs` | `library/data.rs`, `session.rs` | `settings/accounts.rs`, `shell/sidebar.rs` |
+| Accounts | `model.rs` (`Account`, `Server`) | `store/accounts.rs` | `library/data.rs`, `session.rs` | `settings/accounts.rs`, `shell/account.rs` |
 
 ## Entry points
 

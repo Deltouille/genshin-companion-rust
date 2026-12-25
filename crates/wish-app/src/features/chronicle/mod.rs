@@ -130,7 +130,7 @@ impl Render for ChronicleView {
         let chronicle = library.chronicle(account).clone();
         let planner = library.planner().clone();
         let images = library.images(cx).clone();
-        let room = crate::shell::content_width(window) / window.rem_size();
+        let room = crate::shell::content_width(window, cx) / window.rem_size();
         let (title, picker_state, empty, body) = match self.page {
             ChroniclePage::Abyss => {
                 let ix = Self::picked(&self.abyss, cx);

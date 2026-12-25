@@ -1,5 +1,6 @@
 //! The app's buttons, fields, chips and dialog footers, at the kit's medium
-//! size (32 px, 14 px text) and with the theme's small corners (`radius`).
+//! size (32 px, 14 px text), shaped as HeroUI's: pill buttons and chips, white
+//! fields edged by a hairline.
 //!
 //! These builders return the kit's own `Button` (and `Input`), keeping their
 //! keyboard, focus and accessibility behaviour and their size, with the app's
@@ -21,8 +22,7 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 
-/// A button: 32 px high with the theme's small corners and semibold 14 px
-/// text, on a grey fill (the `button.*` tokens). Chain the kit's builders on it: `.primary()` (the accent),
+/// A button: a 32 px pill with medium 14 px text, on a grey fill (the `button.*` tokens). Chain the kit's builders on it: `.primary()` (the accent),
 /// `.danger()`, `.label()`, `.icon()`, `.on_click()`; without fill, [`ButtonExt::quiet`]
 /// (never the kit's `.ghost()`).
 ///
@@ -35,10 +35,11 @@ pub fn button(id: impl Into<ElementId>) -> Button {
 /// look of [`button`].
 pub fn button_style(button: Button) -> Button {
     button
-        // A little more room than the kit's for the semibold labels; the
-        // corners are the kit's, the theme's `radius`.
+        // A little more room than the kit's for the labels; a pill, as
+        // HeroUI's buttons.
         .px_4()
-        .font_weight(FontWeight::SEMIBOLD)
+        .rounded_full()
+        .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
 }
 
@@ -124,7 +125,7 @@ pub fn confirm_destructive(
             cancel.focus(window, cx);
         }
         let (cancel, confirmed) = (cancel.clone(), confirmed.clone());
-        alert
+        let alert = alert
             .title(title.clone())
             .description(description.clone())
             .footer(
@@ -142,8 +143,29 @@ pub fn confirm_destructive(
                     )),
             )
             // Enter: close, keeping everything.
-            .on_ok(|_, _, _| true)
+            .on_ok(|_, _, _| true);
+        dialog_surface(alert, cx)
     });
+}
+
+/// Opens a dialog on the app's dialog surface: white (the theme's
+/// `popover`) and without border, as HeroUI's modals. Use it in place of
+/// the kit's `window.open_dialog`, which paints dialogs with the page's
+/// colour and a border.
+pub fn open_dialog(
+    window: &mut Window,
+    cx: &mut App,
+    build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+) {
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let dialog = build(dialog, window, cx);
+        dialog_surface(dialog, cx)
+    });
+}
+
+/// The dialog surface on a kit dialog (or alert), over the kit's own.
+fn dialog_surface<D: gpui_kit::Styled>(dialog: D, cx: &App) -> D {
+    dialog.bg(cx.theme().popover).border_0()
 }
 
 /// A dialog the player types or picks values in: a click outside it doesn't
@@ -171,18 +193,20 @@ pub fn icon_button(
     let label = label.into();
     Button::new(id)
         .icon(icon)
+        .rounded_full()
         .accessibility_label(label.clone())
         .tooltip(label)
         .cursor_pointer()
 }
 
-/// A text field: 32 px high, on the page's colour, set into the card.
+/// A text field: 32 px high, white (`Palette::field`) and edged by a hairline
+/// ring, so it reads on a white card and on the grey page alike.
 pub fn input(state: &Entity<InputState>, cx: &App) -> Input {
-    let theme = cx.theme();
     Input::new(state)
         // As much room as a button's.
         .px_4()
-        .bg(theme.background)
+        .bg(crate::theme::palette(cx).field)
+        .shadow(crate::theme::field_shadow(cx))
 }
 
 /// A filter that is on or off, as a chip: on, it is tinted
@@ -200,6 +224,7 @@ pub fn filter_chip(
     let chip = Button::new(id)
         .h_8()
         .px_3()
+        .rounded_full()
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .label(label)

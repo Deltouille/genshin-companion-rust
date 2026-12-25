@@ -47,6 +47,25 @@ pub(crate) fn hoyolab_check(raw: Option<&Path>) -> Result<()> {
         Ok(())
     };
 
+    // 0. The player's profile picture, from the Battle Chronicle's summary.
+    let summary = client.player_raw(account)?;
+    save("summary.json", &summary)?;
+    let role = &summary["role"];
+    let fields = (role.as_object())
+        .map(|o| o.keys().cloned().collect::<Vec<_>>().join(", "))
+        .unwrap_or_default();
+    println!("\n0. Fields of the player in the summary: {fields}");
+    let player = client.player(account)?;
+    match player.picture.trim() {
+        "" => println!("   No profile picture: the app keeps the initial"),
+        picture if wish_core::images::Remote::player_picture(picture).is_some() => {
+            println!("   Profile picture: {picture}")
+        }
+        picture => println!(
+            "   Profile picture: {picture}\n   (not an https address on HoYoverse's servers: the app won't show it)"
+        ),
+    }
+
     let list = client.characters_raw(account)?;
     save("characters.json", &list)?;
     let characters = client.characters(account)?;
@@ -351,6 +370,14 @@ pub(crate) fn hoyolab_sync(
             String::new()
         }
     );
+    if let Some(name) = &choice.renamed {
+        println!("The account, named after its UID, takes the game's nickname: {name}");
+    }
+    match (&preview.picture, choice.new_picture) {
+        (Some(picture), true) => println!("Profile picture (new): {picture}"),
+        (Some(_), false) => println!("Profile picture: the one kept"),
+        (None, _) => println!("Profile picture: none from HoYoLAB"),
+    }
     let plan = &choice.plan;
     print_sync(plan, planner);
     print_notes(&plan.notes);
@@ -364,6 +391,7 @@ pub(crate) fn hoyolab_sync(
     let synced = store.apply_hoyolab(
         target,
         account,
+        preview.picture.as_deref(),
         &preview.details,
         &preview.records,
         planner,
@@ -371,7 +399,10 @@ pub(crate) fn hoyolab_sync(
     )?;
     println!(
         "\nWritten: {} changes. Backup: {}",
-        synced.plan.changes() + synced.records.changes(),
+        synced.plan.changes()
+            + synced.records.changes()
+            + usize::from(choice.renamed.is_some())
+            + usize::from(choice.new_picture),
         synced.backup.display()
     );
     Ok(())
@@ -441,6 +472,7 @@ fn saved_details(file: &Path, uid: Option<&str>) -> Result<service::hoyolab::Fet
     };
     Ok(service::hoyolab::Fetched {
         account,
+        picture: None,
         details: saved.list,
         records: Vec::new(),
     })

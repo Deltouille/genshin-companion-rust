@@ -94,6 +94,15 @@ impl Preferences {
         self.change(|settings| settings.manual_counting = on, cx)
     }
 
+    /// Folds the sidebar to a rail of icons, or unfolds it.
+    pub fn set_sidebar_collapsed(
+        &mut self,
+        collapsed: bool,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<()>> {
+        self.change(|settings| settings.sidebar_collapsed = collapsed, cx)
+    }
+
     /// Changes how the planner estimates the resin farming takes.
     pub fn set_resin_options(
         &mut self,

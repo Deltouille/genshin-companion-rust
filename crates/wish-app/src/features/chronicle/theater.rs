@@ -129,7 +129,7 @@ pub(super) fn page(
                                 .v_flex()
                                 .gap_2()
                                 .p_3()
-                                .rounded(theme.radius_lg)
+                                .rounded(wish_ui::theme::inner_radius(cx))
                                 .bg(theme.muted)
                                 .child(
                                     div()

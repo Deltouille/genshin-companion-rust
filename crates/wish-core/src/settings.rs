@@ -46,6 +46,9 @@ pub struct Settings {
     /// keeps one (never the login itself).
     #[serde(default, skip_serializing_if = "HoyolabLink::is_empty")]
     pub hoyolab: HoyolabLink,
+    /// The sidebar folded to a rail of icons.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sidebar_collapsed: bool,
 }
 
 /// What goes with the HoYoLAB login kept in the system keyring: the game
@@ -162,6 +165,7 @@ mod tests {
                 uids: vec!["712345678".to_owned()],
                 synced_at: Some(chrono::DateTime::UNIX_EPOCH),
             },
+            sidebar_collapsed: true,
         };
         settings.save(&paths).unwrap();
         assert_eq!(Settings::load(&paths).unwrap(), settings);

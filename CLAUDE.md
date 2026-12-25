@@ -181,9 +181,9 @@ edit them.** In `reference/`, the wish logic is `src/functions/wish.js` and `src
 
 ### UI
 
-- **The look is the user's choice** (neutral greys, one indigo accent, small corners, Inter;
-  `docs/architecture/ui.md` says which alternatives were turned down). Ask which point to change before reworking
-  it, and show screenshots.
+- **The look is the user's choice**: after HeroUI v3 (a light grey page, white cards edged by a soft shadow, one blue
+  accent, pill buttons, round surfaces, Inter; `docs/architecture/ui.md` says which points are still open and which
+  alternatives were turned down). Ask which point to change before reworking it, and show screenshots.
 - Before UI work, read the GPUI Kit skills' guides (`gpui-kit-design-guides`, and the Coding Guides in `gpui-kit`).
 - **Never use `Button::new`, `Select::new`, `Input::new`, or the kit's `Pagination`, `ButtonGroup` and `Toggle`
   directly in the app**: use `wish_ui`'s `button`, `picker`, `input`, `Pager`, `Segmented`, `filter_chip`. A button

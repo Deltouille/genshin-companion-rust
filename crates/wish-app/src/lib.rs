@@ -117,7 +117,7 @@ use gpui_kit::{
 pub use app::{AppAssets, ImageDownloads, Library, Services, Session};
 pub use shell::{
     ArchivePage, ChroniclePage, Feature, ImportFile, ImportFromGame, ImportGood, OverviewTab, Page,
-    Quit, Shell, SyncFromHoyolab, WishPage,
+    Quit, Shell, SyncFromHoyolab, ToggleSidebar, WishPage,
 };
 pub use startup_error::{
     already_open_message, folder_failed_message, record_error, record_panics, show_startup_error,
@@ -131,9 +131,15 @@ pub const APP_TITLE: &str = "Genshin Companion";
 // GPUI's `secondary-` modifier only parses when an OS is supplied, which
 // `KeyBinding::new` does not do, so spell the platform modifier out.
 #[cfg(target_os = "macos")]
-const KEYS: [&str; 2] = ["cmd-o", "cmd-q"];
+const KEYS: [&str; 3] = ["cmd-o", "cmd-q", "cmd-b"];
 #[cfg(not(target_os = "macos"))]
-const KEYS: [&str; 2] = ["ctrl-o", "ctrl-q"];
+const KEYS: [&str; 3] = ["ctrl-o", "ctrl-q", "ctrl-b"];
+
+/// The sidebar's shortcut as the toggle's tooltip writes it.
+#[cfg(target_os = "macos")]
+pub(crate) const SIDEBAR_KEYS: &str = "⌘B";
+#[cfg(not(target_os = "macos"))]
+pub(crate) const SIDEBAR_KEYS: &str = "Ctrl+B";
 
 /// Initialises GPUI Kit, then the app's key bindings and menus.
 pub fn init(cx: &mut App) {
@@ -142,10 +148,11 @@ pub fn init(cx: &mut App) {
     gpui_kit::component::set_locale(wish_core::i18n::language().code());
 
     // Keys first: menus read the keymap when they are set.
-    let [import, quit] = KEYS;
+    let [import, quit, sidebar] = KEYS;
     cx.bind_keys([
         KeyBinding::new(import, ImportFile, Some("Shell")),
         KeyBinding::new(quit, Quit, None),
+        KeyBinding::new(sidebar, ToggleSidebar, Some("Shell")),
     ]);
     cx.on_action(|_: &Quit, cx| cx.quit());
     set_menus(cx);
@@ -160,6 +167,8 @@ fn set_menus(cx: &mut App) {
             MenuItem::action(t!("app-menu-import-file"), ImportFile),
             MenuItem::action(t!("app-menu-sync-hoyolab"), SyncFromHoyolab),
             MenuItem::action(t!("app-menu-import-good"), ImportGood),
+            MenuItem::separator(),
+            MenuItem::action(t!("app-menu-toggle-sidebar"), ToggleSidebar),
             MenuItem::separator(),
             MenuItem::action(t!("app-menu-quit"), Quit),
         ],

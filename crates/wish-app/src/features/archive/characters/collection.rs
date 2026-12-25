@@ -22,7 +22,7 @@ use wish_ui::{
 };
 
 impl CharactersView {
-    /// The account whose characters are shown: the sidebar's.
+    /// The account whose characters are shown: the account menu's.
     pub(super) fn account(&self, cx: &App) -> Option<AccountId> {
         self.session.read(cx).account()
     }

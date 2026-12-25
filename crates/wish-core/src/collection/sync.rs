@@ -19,14 +19,25 @@
 
 use std::collections::HashSet;
 
-use hoyolab::{CharacterDetail, EquippedWeapon, Skill};
+use hoyolab::{CharacterDetail, EquippedWeapon, GameAccount, Skill};
 
 use super::{
     Collection, MAX_CONSTELLATION, MAX_REFINEMENT, MAX_TALENT, OwnedCharacter, OwnedWeapon,
 };
 use crate::archive::{ArchiveData, CharacterPage};
 use crate::i18n::item_name;
+use crate::model::Account;
 use crate::planner::{Character, Level, PlannerData};
+
+/// The name a sync gives `account`: the game's nickname, when the account
+/// is still named after the UID (as the game import names a new one) and
+/// the nickname is another name. An account the player named keeps its
+/// name.
+pub fn nickname_label(account: &Account, game: &GameAccount) -> Option<String> {
+    let (label, nickname) = (account.label.trim(), game.nickname.trim());
+    (label == game.uid.trim() && !nickname.is_empty() && nickname != label)
+        .then(|| nickname.to_owned())
+}
 
 /// The Traveler's ids: Aether and Lumine.
 const TRAVELER_IDS: [u32; 2] = [10000005, 10000007];

@@ -1,31 +1,15 @@
-//! Moving between pages, and keeping the account picker and the page shown
-//! in step with the data.
+//! Moving between pages, and keeping the page shown in step with the
+//! account and its data.
 
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context};
 use wish_core::model::{AccountId, Pool};
-use wish_ui::PickerItem;
 
-use super::sidebar::account_option;
 use super::{ArchivePage, Feature, OverviewTab, Page, Shell, WishPage};
 
 impl Shell {
-    /// Lists the accounts in the picker, selects the session's account, and
-    /// leaves a history page the account has no wishes for.
-    pub(super) fn sync_account_picker(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        let options: Vec<PickerItem<AccountId>> = self
-            .library
-            .read(cx)
-            .accounts()
-            .iter()
-            .map(account_option)
-            .collect();
-        let account = self.session.read(cx).account();
-        self.account_select.update(cx, |select, cx| {
-            select.set_items(options, cx);
-            if let Some(id) = account {
-                select.set_selected_value(&id, cx);
-            }
-        });
+    /// Leaves a history page the account shown has no wishes for, and
+    /// redraws the navbar's account menu.
+    pub(super) fn follow_account(&mut self, cx: &mut Context<Self>) {
         if let Page::Wishes(WishPage::History(pool)) = self.page
             && !self.pools(cx).contains(&pool)
         {

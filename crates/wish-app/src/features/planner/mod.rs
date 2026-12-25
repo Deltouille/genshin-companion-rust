@@ -105,7 +105,7 @@ impl PlannerView {
         view
     }
 
-    /// The account whose plan is shown: the sidebar's.
+    /// The account whose plan is shown: the account menu's.
     fn account(&self, cx: &App) -> Option<AccountId> {
         self.session.read(cx).account()
     }
@@ -328,7 +328,7 @@ impl Render for PlannerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let library = self.library.read(cx);
         // As many cards a row as fit, a rem apart.
-        let content = crate::shell::content_width(window);
+        let content = crate::shell::content_width(window, cx);
         let room = content / window.rem_size();
         let columns = (((room + 1.) / (CARD_REMS + 1.)).floor() as u16).clamp(1, MAX_COLUMNS);
         let gaps = window.rem_size() * (f32::from(columns) - 1.);

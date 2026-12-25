@@ -175,7 +175,7 @@ impl AddDialog {
         let picture = div()
             .relative()
             .size(rems(CARD_REMS))
-            .rounded_t(theme.radius_lg)
+            .rounded_t(wish_ui::theme::inner_radius(cx))
             .rounded_br(rems(1.5))
             .bg(if owned {
                 theme::stars_tile(card.stars, cx)
@@ -232,7 +232,7 @@ impl AddDialog {
             .id(SharedString::from(format!("add-{key}")))
             .v_flex()
             .w(rems(CARD_REMS))
-            .rounded(theme.radius_lg)
+            .rounded(wish_ui::theme::inner_radius(cx))
             .bg(if owned { strip_fill } else { theme.muted })
             .child(picture)
             .child(strip)
@@ -331,7 +331,7 @@ impl PlannerView {
         let focus_once = std::cell::Cell::new(true);
         // Seven cards, their gaps and the dialog's padding.
         let width = CARD_REMS * f32::from(COLUMNS) + 0.75 * f32::from(COLUMNS - 1) + 4.5;
-        window.open_dialog(cx, move |this, window, cx| {
+        wish_ui::open_dialog(window, cx, move |this, window, cx| {
             if focus_once.replace(false) {
                 search.update(cx, |search, cx| search.focus(window, cx));
             }

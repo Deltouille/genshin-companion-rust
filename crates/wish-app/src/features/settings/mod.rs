@@ -199,7 +199,7 @@ impl SettingsPage {
         let hoyolab = self.hoyolab_group(cx);
         // A centred column; on a wide window, two: the data and its imports
         // on the left, the rest on the right.
-        let room = crate::shell::content_width(window) / window.rem_size();
+        let room = crate::shell::content_width(window, cx) / window.rem_size();
         let wide = room >= TWO_COLUMNS_REMS;
         let body = if wide {
             div()

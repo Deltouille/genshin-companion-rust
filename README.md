@@ -106,8 +106,8 @@ The app only connects to the internet for three things:
 - importing from the game, through HoYoverse's API, with the link you gave it;
 - syncing from HoYoLAB (your characters and your chronicle), when you ask for it, and the chronicle on its own
   every few hours while the app is open if you asked it to remember your cookie;
-- downloading the game's images the first time a page needs them, from [Project Amber](https://gi.yatta.moe), and
-  the banners' art from paimon.moe. They're cached, so each one is downloaded once. To use the app offline,
+- downloading the game's images the first time a page needs them, from [Project Amber](https://gi.yatta.moe), the
+  banners' art from paimon.moe, and your profile picture from HoYoverse's servers once a HoYoLAB sync gave it. They're cached, so each one is downloaded once. To use the app offline,
   Settings → Images can download all of them in one go.
 
 Nothing about you or your wishes is sent anywhere else. Like any website, those servers do see your IP address.

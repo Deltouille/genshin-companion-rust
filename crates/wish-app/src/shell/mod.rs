@@ -1,4 +1,7 @@
-//! The main window: the sidebar beside the current page.
+//! The main window, laid out as HeroUI Pro's AppLayout with its default
+//! sidebar: the sidebar along the window's left edge, which folds to a rail
+//! of icons (its toggle in the navbar, or Ctrl+B / ⌘B); beside it the navbar
+//! and the current page.
 //!
 //! [`Shell`] assembles the window and routes between pages; it holds no page
 //! logic. See the crate docs for how data flows between the shell, the
@@ -6,12 +9,17 @@
 //!
 //! - `page`: the destinations ([`Page`], [`Feature`] and each feature's page
 //!   enum);
-//! - `navigation`: moving between pages, and the account picker;
+//! - `navigation`: moving between pages;
+//! - `account`: the account menu and Switch Account;
 //! - `dialogs`: the dialogs opened from outside their page (the menu's
 //!   commands, the screenshot tool, one page asking another);
-//! - `sidebar`: the sidebar.
+//! - `sidebar`: the sidebar, unfolded or as a rail;
+//! - `navbar`: the bar over the page: the sidebar's toggle, where the
+//!   page is (its breadcrumbs) and the account menu.
 
+mod account;
 mod dialogs;
+mod navbar;
 mod navigation;
 mod page;
 mod sidebar;
@@ -25,11 +33,10 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FocusHandle, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, SharedString, Styled as _, Subscription, Window,
-    actions, deferred, div,
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, FontWeight, Global,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
+    Subscription, Window, actions, deferred, div,
 };
-use wish_core::model::AccountId;
 
 use crate::app::library::{Library, LoadState};
 use crate::app::{Notices, Session};
@@ -43,10 +50,11 @@ use crate::features::settings::SettingsPage;
 use crate::features::wishes::history::HistoryView;
 use crate::features::wishes::import::ImportFlow;
 use wish_ui::button;
-use wish_ui::{PickerEvent, PickerState};
 
-/// The sidebar's width, in rems.
-pub(crate) const SIDEBAR_REMS: f32 = 16.;
+/// The sidebar's width unfolded, in rems (HeroUI's 240 px).
+pub(crate) const SIDEBAR_REMS: f32 = 15.;
+/// The sidebar's width folded to a rail of icons, in rems (HeroUI's 48 px).
+pub(crate) const RAIL_REMS: f32 = 3.;
 /// A page's side padding (`px_6`, both sides), in rems: with the sidebar,
 /// what a page's content does not get of the window's width.
 pub(crate) const PAGE_PADDING_REMS: f32 = 3.;
@@ -56,9 +64,28 @@ pub(crate) const PAGE_PADDING_REMS: f32 = 3.;
 /// popups (100: a select's list, a menu) and tooltips (200).
 const NOTICES_PRIORITY: usize = 50;
 
-/// The width a page's content has in `window`.
-pub(crate) fn content_width(window: &gpui_kit::Window) -> gpui_kit::Pixels {
-    window.viewport_size().width - window.rem_size() * (SIDEBAR_REMS + PAGE_PADDING_REMS)
+/// What the sidebar takes of the window's width, in rems. The shell sets it
+/// as it draws; the pages read it through
+/// [`content_width`] and [`sidebar_room`].
+#[derive(Clone, Copy, PartialEq)]
+struct SidebarRoom(f32);
+
+impl Global for SidebarRoom {}
+
+/// The room the sidebar takes, folded or not, in rems.
+fn room(collapsed: bool) -> f32 {
+    if collapsed { RAIL_REMS } else { SIDEBAR_REMS }
+}
+
+/// What the sidebar takes of the window's width, in rems.
+pub(crate) fn sidebar_room(cx: &App) -> f32 {
+    cx.try_global::<SidebarRoom>()
+        .map_or_else(|| room(false), |room| room.0)
+}
+
+/// The width a page's content has in `window`, beside the sidebar as it is.
+pub(crate) fn content_width(window: &Window, cx: &App) -> gpui_kit::Pixels {
+    window.viewport_size().width - window.rem_size() * (sidebar_room(cx) + PAGE_PADDING_REMS)
 }
 
 actions!(
@@ -68,6 +95,7 @@ actions!(
         ImportFromGame,
         SyncFromHoyolab,
         ImportGood,
+        ToggleSidebar,
         Quit
     ]
 );
@@ -87,7 +115,10 @@ pub struct Shell {
     overview_tab: OverviewTab,
     /// Feature groups the user folded in the sidebar.
     collapsed: HashSet<Feature>,
-    account_select: Entity<PickerState<AccountId>>,
+    /// How many times the sidebar was folded or unfolded since the window
+    /// opened: its width animates from the second state to the next, never
+    /// when the window opens.
+    sidebar_toggles: usize,
     history: Entity<HistoryView>,
     archive: Entity<CharactersView>,
     weapons: Entity<WeaponsView>,
@@ -105,7 +136,6 @@ pub struct Shell {
 impl Shell {
     pub fn new(library: Entity<Library>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let session = cx.new(|cx| Session::new(library.clone(), cx));
-        let account_select = cx.new(|cx| PickerState::new(Vec::new(), None, cx));
         let history = cx.new(|cx| HistoryView::new(session.clone(), window, cx));
         let archive = cx.new(|cx| CharactersView::new(session.clone(), window, cx));
         let weapons = cx.new(|cx| WeaponsView::new(session.clone(), window, cx));
@@ -129,25 +159,10 @@ impl Shell {
             // dialog shows it. Only a redraw: the library's observers, which
             // rebuild tables and sliders, aren't woken.
             cx.observe(&image_service, |_, _, cx| cx.notify()),
-            // New data: the picker lists the accounts again.
-            cx.observe_in(&library, window, |this, _, window, cx| {
-                this.sync_account_picker(window, cx)
-            }),
-            // Another account, or its data changed: the picker and the page
-            // follow.
-            cx.observe_in(&session, window, |this, _, window, cx| {
-                this.sync_account_picker(window, cx)
-            }),
-            cx.subscribe_in(
-                &account_select,
-                window,
-                |this, _, event: &PickerEvent<AccountId>, _, cx| {
-                    let PickerEvent::Confirm(id) = event;
-                    let id = *id;
-                    this.session
-                        .update(cx, |session, cx| session.select_account(id, cx));
-                },
-            ),
+            // New data, another account, or its data changed: the page and
+            // the account menu follow.
+            cx.observe(&library, |this, _, cx| this.follow_account(cx)),
+            cx.observe(&session, |this, _, cx| this.follow_account(cx)),
         ];
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
@@ -158,7 +173,7 @@ impl Shell {
             page: Page::Overview(OverviewTab::Wishes),
             overview_tab: OverviewTab::Wishes,
             collapsed: HashSet::new(),
-            account_select,
+            sidebar_toggles: 0,
             history,
             archive,
             weapons,
@@ -171,13 +186,32 @@ impl Shell {
             focus_handle,
             _subscriptions: subscriptions,
         };
-        shell.sync_account_picker(window, cx);
+        shell.follow_account(cx);
         shell
     }
 
     /// The page currently shown.
     pub fn page(&self) -> Page {
         self.page
+    }
+
+    /// Whether the sidebar is folded to a rail of icons (a setting, kept in
+    /// `settings.json`).
+    pub fn is_sidebar_collapsed(&self, cx: &App) -> bool {
+        self.library.read(cx).settings(cx).sidebar_collapsed
+    }
+
+    /// Folds the sidebar to a rail of icons, or unfolds it, and saves the
+    /// choice.
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        let collapsed = !self.is_sidebar_collapsed(cx);
+        let preferences = self.library.read(cx).preferences().clone();
+        let task = preferences.update(cx, |preferences, cx| {
+            preferences.set_sidebar_collapsed(collapsed, cx)
+        });
+        crate::app::notices::report(task, t!("settings-save-failed"), cx);
+        self.sidebar_toggles += 1;
+        cx.notify();
     }
 
     /// Whether the user folded `feature`'s group in the sidebar.
@@ -293,6 +327,15 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let collapsed = self.is_sidebar_collapsed(cx);
+        // The pages size their columns from the room the sidebar leaves.
+        let taken = SidebarRoom(room(collapsed));
+        if cx.try_global::<SidebarRoom>() != Some(&taken) {
+            cx.set_global(taken);
+        }
+        let sidebar = self.render_sidebar(collapsed, cx);
+        let navbar = self.render_navbar(collapsed, cx);
+        let page = self.render_page(cx);
         let theme = cx.theme();
         div()
             .h_flex()
@@ -308,13 +351,16 @@ impl Render for Shell {
             .on_action(cx.listener(Self::import_from_game))
             .on_action(cx.listener(Self::sync_from_hoyolab))
             .on_action(cx.listener(Self::import_good))
-            .child(self.render_sidebar(cx))
+            .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .child(sidebar)
             .child(
                 div()
+                    .v_flex()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.render_page(cx)),
+                    .child(navbar)
+                    .child(div().flex_1().min_h_0().child(page)),
             )
             // Deferred, after the rest of the window and the dialogs, so a
             // message stays visible over a dialog.

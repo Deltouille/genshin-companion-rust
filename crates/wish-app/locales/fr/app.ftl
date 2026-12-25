@@ -6,6 +6,9 @@ app-menu-import-file = Importer un fichier…
 app-menu-sync-hoyolab = Synchroniser avec HoYoLAB…
 app-menu-import-good = Importer un fichier GOOD…
 app-menu-quit = Quitter
+app-menu-toggle-sidebar = Afficher ou masquer la barre latérale
+app-sidebar-collapse = Réduire la barre latérale ({ $keys })
+app-sidebar-expand = Déplier la barre latérale ({ $keys })
 
 app-close = Fermer
 app-cancel = Annuler
@@ -31,7 +34,12 @@ app-nav-diary = Journal du voyageur
 app-nav-import = Importer
 app-nav-settings = Paramètres
 app-nav-credits = Crédits
-app-account = Compte
+app-account-menu = Compte : { $name }
+app-account-switch = Changer de compte…
+app-account-edit = Modifier ce compte…
+app-account-switch-title = Changer de compte
+app-account-shown = { $name }, affiché
+app-account-add = Ajouter un compte…
 
 ## L’ouverture des données
 

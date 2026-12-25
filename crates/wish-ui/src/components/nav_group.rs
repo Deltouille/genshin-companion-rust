@@ -4,24 +4,24 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
-use gpui_kit::component::button::Button;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, IntoElement, ParentElement as _, RenderOnce,
-    SharedString, Styled as _, Window, div,
+    App, ClickEvent, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
+    Styled as _, Window, div,
 };
 
 use super::NavItem;
-use super::controls::ButtonExt as _;
+use super::nav_item::{nav_button, nav_icon};
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-/// A feature in the sidebar (the wish counter, a planner…): a header as large
-/// as a [`NavItem`], with a chevron, and when unfolded the feature's pages
-/// ([`NavItem::nested`]) under it, indented, without icon or ornament.
+/// A feature in the sidebar (the wish counter, a planner…): a header drawn as
+/// a [`NavItem`] (HeroUI's parent item), its 14 px chevron last, and when
+/// unfolded the feature's pages ([`NavItem::nested`]) right under it, 2 px
+/// apart, each indented with its guide.
 ///
 /// The header is not filled when one of its pages is shown (the page is);
-/// its icon turns gold and its text to full contrast.
+/// its icon turns from the muted text colour to the text colour.
 #[derive(IntoElement)]
 #[must_use = "a component draws only once it is a child of an element"]
 pub struct NavGroup {
@@ -87,35 +87,30 @@ impl RenderOnce for NavGroup {
         } else {
             t!("ui-collapsed", label = self.label.as_ref())
         };
-        let header = Button::new(self.id)
-            .quiet_in(
-                if current {
-                    theme.sidebar_primary_foreground
-                } else {
-                    theme.sidebar_foreground
-                },
-                cx,
-            )
+        // As an entry (HeroUI's parent item): the icon muted, or in the text
+        // colour while one of its pages is shown; the chevron last, 14 px.
+        let icon_color = if current {
+            theme.sidebar_primary_foreground
+        } else {
+            theme.muted_foreground
+        };
+        let header = nav_button(self.id, theme.sidebar_foreground, cx)
             .w_full()
-            .h_10()
-            .px_4()
-            .rounded(theme.radius)
-            .cursor_pointer()
+            .h_9()
+            .px_2()
+            .rounded(crate::theme::inner_radius(cx))
             .accessibility_label(read_aloud)
             .child(
                 div()
                     .w_full()
                     .h_flex()
                     .gap_3()
-                    .child(self.icon.size_5().flex_shrink_0().when(current, |icon| {
-                        icon.text_color(crate::theme::palette(cx).highlight)
-                    }))
+                    .child(nav_icon(self.icon, icon_color))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
                             .truncate()
                             .child(self.label),
                     )
@@ -125,7 +120,7 @@ impl RenderOnce for NavGroup {
                         } else {
                             IconName::ChevronRight
                         })
-                        .size_4()
+                        .size_3p5()
                         .text_color(theme.muted_foreground),
                     ),
             )
@@ -133,13 +128,14 @@ impl RenderOnce for NavGroup {
                 this.on_click(move |event, window, cx| on_click(event, window, cx))
             });
 
+        // Its pages right under it, 2 px apart as every row; each indents
+        // itself (`NavItem::nested`).
         div()
             .v_flex()
-            .gap_1()
+            .gap_0p5()
             .child(header)
             .when(expanded && !self.items.is_empty(), |this| {
-                // Its pages, indented under the header.
-                this.child(div().v_flex().gap_1().ml_4().children(self.items))
+                this.children(self.items)
             })
     }
 }

@@ -10,7 +10,6 @@
 
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -119,7 +118,7 @@ impl SettingsPage {
         let editing = account.is_some();
         let form = cx.new(|cx| AccountForm::new(account, others, window, cx));
         let page = cx.entity().downgrade();
-        window.open_dialog(cx, move |dialog, window, _| {
+        wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             let (form, page) = (form.clone(), page.clone());
             form_dialog(dialog)
                 .title(title.clone())

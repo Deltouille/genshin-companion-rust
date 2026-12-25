@@ -2,15 +2,32 @@
 
 ## The shell
 
-`Shell` (`crates/wish-app/src/shell/`) is the window: the sidebar beside the page shown. It holds no page logic.
+`Shell` (`crates/wish-app/src/shell/`) is the window, laid out as HeroUI Pro's AppLayout with its default sidebar: the
+sidebar along the window's left edge, on the surfaces' colour with a hairline at its right, beside a column of the navbar
+and the page shown. It holds no page logic. Its measures are HeroUI Pro's ([ui.md](ui.md), "The look").
+
+- **The sidebar** is 15 rem wide (HeroUI's 240 px). Its toggle in the navbar, `Ctrl+B` (`⌘B`, the `ToggleSidebar`
+  action, also in the menu) fold it to a 3 rem rail of icons, each with its name in a tooltip; a feature's icon opens
+  a menu of its pages beside it. The app's name is left out of the rail. Its width slides in
+  200 ms, not when the window opens nor when the system asks for less motion. Folded or not is a setting
+  (`sidebar_collapsed` in `settings.json`, `Shell::toggle_sidebar`).
+- **The navbar** stays over the page as it scrolls: the toggle, then the breadcrumbs (the feature's icon and name in
+  the muted text colour, then the page; one of the app's own pages, its icon and name), and at its right end the
+  account menu, as HeroUI Pro's AppLayout has its user's: the account's avatar (`wish_ui::avatar`: the profile
+  picture its player chose in the game once a HoYoLAB sync brought it, else its initial), opening a menu
+  headed by the account (name, the nickname in the game, UID, server) with Switch Account, Edit This Account and Settings. Switch Account
+  (`Shell::open_account_switch`) is a dialog of every account (its UID, server and wishes, the one shown ticked) and
+  Add an Account; a click shows that account (`Shell::switch_account`) and closes it.
 
 | File | What it does |
 | --- | --- |
 | `crates/wish-app/src/shell/mod.rs` | `Shell`: creates the session and every stateful page once, the actions, the render (loading, failure, the page), the notices layer |
 | `crates/wish-app/src/shell/page.rs` | where the window can go: `Page`, `Feature`, `OverviewTab`, `WishPage`, `ArchivePage` |
-| `crates/wish-app/src/shell/navigation.rs` | `navigate`, `open_overview`, `toggle_group`, opening a character or weapon page; keeps the account picker and the page in step with the data |
+| `crates/wish-app/src/shell/navigation.rs` | `navigate`, `open_overview`, `toggle_group`, opening a character or weapon page; leaves a history page the account shown has no wishes for (`follow_account`) |
 | `crates/wish-app/src/shell/dialogs.rs` | dialogs opened from outside their page: the menu's commands, the screenshot tool, one page asking another |
-| `crates/wish-app/src/shell/sidebar.rs` | the sidebar: the app's name, the account picker, the Overview, one folding group per feature, Import, Settings, Credits |
+| `crates/wish-app/src/shell/sidebar.rs` | the sidebar: the app's name, the Overview, one folding group per feature, Import, Settings, Credits; folded, the rail and its menus |
+| `crates/wish-app/src/shell/navbar.rs` | the navbar over the page: the sidebar's toggle, the breadcrumbs, the account menu |
+| `crates/wish-app/src/shell/account.rs` | the account menu and the Switch Account dialog |
 
 ### Routing
 
@@ -90,9 +107,11 @@ More on each feature's logic: [wishes.md](wishes.md), [planner.md](planner.md),
 
 - `PageFrame` (from `wish-ui`) is every page's frame: the title, actions, a toolbar, the body. `.max_width` centres
   title and body in a column (Settings, Import, Credits).
-- `shell::content_width(window)` is a page's content width (the window less the sidebar and the page padding), for
+- `shell::content_width(window, cx)` is a page's content width (the window less the sidebar as it is, folded or not,
+  and the page padding), for
   layouts that size from it: the planner's columns, the settings' two columns, the character hero.
-- Dialogs open with the kit's `window.open_dialog`; widths come from `window.rem_size()`. Alert dialogs take
+- Dialogs open with `wish_ui::open_dialog` (white, without border), never the kit's `window.open_dialog`; widths come
+  from `window.rem_size()`. Alert dialogs take
   `.footer(dialog_footer(button(…).danger()…))`.
 - The archive's filters and the planner's Battle Pass open in a drawer, `wish_ui::Drawer`, deferred over the page:
   the kit's `Sheet` has no exit animation. Its owner keeps a `DrawerState` and closes it in two steps (Closing, then

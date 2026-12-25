@@ -46,7 +46,7 @@ pub(super) fn hero_banner(
     // Clipping is rectangular: each layer rounds its own corners.
     let backdrop = backdrop.map(|image| {
         layer()
-            .rounded(theme.radius_lg)
+            .rounded(wish_ui::theme::inner_radius(cx))
             .overflow_hidden()
             .opacity(0.85)
             .child(
@@ -58,11 +58,13 @@ pub(super) fn hero_banner(
             )
     });
     // Solid under the text, clear under the art.
-    let fade = layer().rounded(theme.radius_lg).bg(linear_gradient(
-        90.,
-        linear_color_stop(surface, 0.2),
-        linear_color_stop(surface.opacity(0.), if beside { 0.75 } else { 1.4 }),
-    ));
+    let fade = layer()
+        .rounded(wish_ui::theme::inner_radius(cx))
+        .bg(linear_gradient(
+            90.,
+            linear_color_stop(surface, 0.2),
+            linear_color_stop(surface.opacity(0.), if beside { 0.75 } else { 1.4 }),
+        ));
     let art = art.filter(|_| beside).map(|(art, ratio, scale)| {
         let art_height = (height * scale).min(width * 0.9 / ratio);
         let art_width = art_height * ratio;
@@ -82,7 +84,7 @@ pub(super) fn hero_banner(
         .relative()
         .w(width)
         .h(height)
-        .rounded(theme.radius_lg)
+        .rounded(wish_ui::theme::inner_radius(cx))
         .overflow_hidden()
         .bg(surface)
         .when(!theme.is_dark(), |this| {
@@ -242,7 +244,7 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
         .relative()
         .w_full()
         .h(rems(CARD_REMS))
-        .rounded_t(theme.radius_lg)
+        .rounded_t(wish_ui::theme::inner_radius(cx))
         // Faded with its picture: the card reads as one not owned.
         .bg(if owned { tile } else { tile.opacity(0.4) })
         .children(card.icon.map(|icon| {
@@ -280,14 +282,14 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
         .p_0()
         .w(rems(CARD_REMS))
         .h_auto()
-        .rounded(theme.radius_lg)
+        .rounded(wish_ui::theme::inner_radius(cx))
         .cursor_pointer()
         .accessibility_label(card.label)
         .child(
             div()
                 .v_flex()
                 .w_full()
-                .rounded(theme.radius_lg)
+                .rounded(wish_ui::theme::inner_radius(cx))
                 .bg(if owned { strip } else { theme.muted })
                 .child(picture)
                 .child(

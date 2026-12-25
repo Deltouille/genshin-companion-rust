@@ -231,6 +231,7 @@ impl Library {
                 let synced = store.apply_hoyolab(
                     target,
                     &fetched.account,
+                    fetched.picture.as_deref(),
                     &fetched.details,
                     &fetched.records,
                     &planner,

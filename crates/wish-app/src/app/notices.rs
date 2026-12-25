@@ -1,9 +1,9 @@
 //! Messages about work done in the background ("Backup saved.", "Couldn’t
-//! export: …"), shown as Material 3 snackbars under the page.
+//! export: …"), shown as snackbars under the page (HeroUI's toasts).
 //!
 //! GPUI Kit's toasts sit at the top right, over the pages' own buttons, and
-//! show their close button on hover in a colour that can't be changed, which
-//! an M3 snackbar's inverse surface would hide. So the app keeps its own:
+//! show their close button only on hover, in a colour that can't be changed.
+//! So the app keeps its own:
 //! [`Notices`], one per window, which the shell draws above everything (the
 //! dialogs too), and [`notify`] to show one from anywhere.
 //!
@@ -65,7 +65,7 @@ impl Notice {
     }
 
     /// How long a [`NoticeKind::Done`] stays: 4 s, longer for a long
-    /// message (Material 3 allows 4 to 10 s).
+    /// message (4 to 10 s, Material 3's span for a snackbar).
     fn duration(&self) -> Duration {
         let extra = self.message.chars().count().saturating_sub(50) as u64 * 40;
         Duration::from_millis((4_000 + extra).min(10_000))
@@ -203,12 +203,12 @@ impl Render for Notices {
                 cx,
             )
         });
-        // Centred under the page, beside the sidebar, 24 px above the
+        // Centred under the page, beside the sidebar as it is, 24 px above the
         // window's edge; the newest lowest, all as wide as the widest.
         div()
             .absolute()
             .bottom_6()
-            .left(rems(crate::shell::SIDEBAR_REMS))
+            .left(rems(crate::shell::sidebar_room(cx)))
             .right_0()
             .px_6()
             .h_flex()

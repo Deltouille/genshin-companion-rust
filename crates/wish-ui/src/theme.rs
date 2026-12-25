@@ -1,7 +1,10 @@
-//! The app's look: neutral cool greys, one indigo accent for what is current
-//! or primary, small corners (the theme's `radius` on controls, `radius.lg` on
-//! surfaces) and the Inter typeface; the colour is kept for the game's data
-//! (rarities, elements, charts). Its light and dark themes are in
+//! The app's look, after HeroUI v3's default theme: a light grey page (a
+//! near-black one in the dark theme), white surfaces edged by a hairline ring
+//! and a soft drop instead of a border ([`surface_shadow`]), one blue accent
+//! for what is current or primary, and the Inter typeface; the colour is kept
+//! for the game's data (rarities, elements, charts). Corners: pills for buttons
+//! and chips, the theme's `radius` for fields and list rows, `radius.lg` for
+//! cards, menus and dialogs, [`inner_radius`] for what sits inside them. Its light and dark themes are in
 //! `theme.json`, with the colour roles the kit's tokens don't have (the `app`
 //! sections, read here as a [`Palette`]).
 //!
@@ -13,7 +16,9 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeRegistry, try_parse_color};
-use gpui_kit::{App, Background, Hsla, Window, linear_color_stop, linear_gradient};
+use gpui_kit::{
+    App, Background, BoxShadow, Hsla, Pixels, Window, linear_color_stop, linear_gradient, px,
+};
 use wish_core::model::Rarity;
 
 const THEMES: &str = include_str!("theme.json");
@@ -63,6 +68,19 @@ pub struct Palette {
     pub on_raised: Hsla,
     /// What is current or selected: the open group's icon, a chosen filter.
     pub highlight: Hsla,
+    /// A text field's fill, set into a card.
+    pub field: Hsla,
+    /// A surface's hairline ring and soft drop (HeroUI's `shadow-surface`).
+    shadow_ring: Hsla,
+    shadow_drop: Hsla,
+    shadow_field: Hsla,
+    /// A floating surface's wide drop (HeroUI's `shadow-overlay`), none in
+    /// the dark theme, where its ring sets it apart.
+    shadow_overlay: Hsla,
+    /// The corners of a surface set inside another (a tile in a card, a
+    /// list in a dialog) and of the small cards: rounder than a control,
+    /// less than a card (`radius.lg`).
+    inner_radius: Pixels,
     /// A 1★ to 5★ tile's two colours, dark then light.
     tiles: [(Hsla, Hsla); 5],
     /// Seven shades of the 5★, 4★ and 3★ chart colours, faintest first
@@ -97,6 +115,15 @@ static PALETTES: LazyLock<(Palette, Palette)> = LazyLock::new(|| {
             raised: color("raised"),
             on_raised: color("on_raised"),
             highlight: color("highlight"),
+            field: color("field"),
+            shadow_ring: color("shadow.ring"),
+            shadow_drop: color("shadow.drop"),
+            shadow_field: color("shadow.field"),
+            shadow_overlay: color("shadow.overlay"),
+            inner_radius: px(theme["app"]["radius.inner"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name} has app.radius.inner"))
+                as f32),
             tiles: [tile(1), tile(2), tile(3), tile(4), tile(5)],
             ramps: [ramp("gold"), ramp("purple"), ramp("blue")],
         }
@@ -111,6 +138,43 @@ pub fn palette(cx: &App) -> &'static Palette {
     } else {
         &PALETTES.0
     }
+}
+
+/// The corners of a surface set inside a card or a dialog, and of the small
+/// cards (an item's): HeroUI rounds what is nested less than what holds it.
+pub fn inner_radius(cx: &App) -> Pixels {
+    palette(cx).inner_radius
+}
+
+/// A surface's edge: a hairline ring and a soft drop of one pixel, in place
+/// of a border (cards, the current sidebar entry and segment).
+pub fn surface_shadow(cx: &App) -> Vec<BoxShadow> {
+    let palette = palette(cx);
+    vec![
+        BoxShadow::new(px(0.), px(0.), palette.shadow_ring).spread_radius(px(1.)),
+        BoxShadow::new(px(0.), px(1.), palette.shadow_drop).blur_radius(px(2.)),
+    ]
+}
+
+/// A floating surface's edge (the snackbar): the surface's ring, a soft
+/// drop and a wide one (HeroUI's `shadow-overlay`).
+pub fn overlay_shadow(cx: &App) -> Vec<BoxShadow> {
+    let palette = palette(cx);
+    vec![
+        BoxShadow::new(px(0.), px(0.), palette.shadow_ring).spread_radius(px(1.)),
+        BoxShadow::new(px(0.), px(2.), palette.shadow_drop).blur_radius(px(8.)),
+        BoxShadow::new(px(0.), px(14.), palette.shadow_overlay).blur_radius(px(28.)),
+    ]
+}
+
+/// A text field's edge: a stronger hairline than a surface's, so a white
+/// field still reads on a white card (HeroUI's `shadow-field`).
+pub fn field_shadow(cx: &App) -> Vec<BoxShadow> {
+    let palette = palette(cx);
+    vec![
+        BoxShadow::new(px(0.), px(0.), palette.shadow_field).spread_radius(px(1.)),
+        BoxShadow::new(px(0.), px(1.), palette.shadow_drop).blur_radius(px(2.)),
+    ]
 }
 
 /// An item's name or count strip under its picture: the raised surface and

@@ -462,6 +462,18 @@ pub struct Account {
     pub server: Option<Server>,
 }
 
+/// What HoYoLAB said of an account's player at the last sync the player
+/// confirmed: shown beside the account, never computed with. Kept in the
+/// database only (the next sync brings it back), not in snapshots.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AccountProfile {
+    /// The nickname in the game.
+    pub nickname: Option<String>,
+    /// The profile picture chosen in the game: its address on HoYoverse's
+    /// servers (`images::Remote::player_picture`).
+    pub picture: Option<String>,
+}
+
 /// One wish, exactly as recorded by its source. Pity, banner and 50/50 are
 /// derived from these records and never stored.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

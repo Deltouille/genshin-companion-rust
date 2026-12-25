@@ -1,6 +1,7 @@
 //! The chronicle: what a HoYoLAB sync asks for and keeps (the Spiral Abyss,
 //! the Imaginarium Theater, the Traveler's Diary), how a period fetched
-//! again is kept or replaced, and how it travels in a snapshot. HoYoLAB is a
+//! again is kept or replaced, and how it travels in a snapshot; and what a
+//! sync keeps of the player (the profile picture, the nickname). HoYoLAB is a
 //! fake: tests never touch the network.
 
 use std::sync::Mutex;
@@ -13,15 +14,22 @@ use serde_json::{Value, json};
 use wish_core::archive::ArchiveData;
 use wish_core::chronicle::{Chronicle, RecordCounts, RecordKind};
 use wish_core::error::Error;
+use wish_core::model::AccountProfile;
 use wish_core::planner::PlannerData;
 use wish_core::service::hoyolab::{Fetched, Wanted, fetch, preview};
 use wish_core::snapshot::Snapshot;
 use wish_core::{AppPaths, Store};
 
+/// The profile picture the fake's summary gives.
+const PICTURE: &str =
+    "https://act-webstatic.hoyoverse.com/hk4e/e20200928calculate/item_icon/a/b.png";
+
 /// HoYoLAB as the fake shows it: how many battles the Abyss under way has
-/// had, and the addresses asked.
+/// had, the profile picture (`None`: the summary is refused), and the
+/// addresses asked.
 struct FakeHoyolab {
     battles: u32,
+    picture: Option<&'static str>,
     asked: Mutex<Vec<String>>,
 }
 
@@ -29,6 +37,7 @@ impl FakeHoyolab {
     fn new(battles: u32) -> Self {
         Self {
             battles,
+            picture: Some(PICTURE),
             asked: Mutex::new(Vec::new()),
         }
     }
@@ -58,6 +67,14 @@ impl Transport for FakeHoyolab {
                 json!({ "list": [{ "game_biz": "hk4e_global", "region": "os_euro",
                 "game_uid": "712345678", "nickname": "Lumine", "level": 60 }] }),
             )
+        } else if url.contains("/index?") {
+            match self.picture {
+                Some(picture) => ok(json!({ "role": { "nickname": "Lumine", "level": 60,
+                    "region": "os_euro", "AvatarUrl": "", "game_head_icon": picture } })),
+                None => json!({ "retcode": 10102, "message": "Data is not public for the user",
+                    "data": null })
+                .to_string(),
+            }
         } else if url.contains("character/") {
             ok(json!({ "list": [] }))
         } else if url.contains("spiralAbyss") {
@@ -138,6 +155,7 @@ fn sync(store: &mut Store, fetched: Fetched) -> wish_core::store::HoyolabSynced 
         .apply_hoyolab(
             target,
             &preview.account,
+            preview.picture.as_deref(),
             &preview.details,
             &preview.records,
             planner,
@@ -352,4 +370,78 @@ fn the_chronicle_alone_goes_into_the_account_with_its_uid_only() {
     let again = keep_chronicle(&mut store, alone(&fake, "2025-12-10T12:00:00Z")).unwrap();
     assert_eq!(again.kept.changes(), 0);
     assert_eq!(store.backups().unwrap().len(), before + 1);
+}
+
+#[test]
+fn a_sync_keeps_the_players_picture_and_names_an_account_named_after_its_uid() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(dir.path());
+    let (planner, archive) = (PlannerData::embedded(), ArchiveData::embedded());
+    // The game import names a new account after its UID.
+    let account = (store.add_account("712345678", Some("712345678"), None))
+        .unwrap()
+        .id;
+    let fake = FakeHoyolab::new(10);
+    let first = fetched(&fake, at("2025-12-10T12:00:00Z"));
+    assert_eq!(first.picture.as_deref(), Some(PICTURE));
+    let shown = preview(first.clone(), &store, None, planner, archive).unwrap();
+    let choice = &shown.choices[shown.suggested];
+    assert_eq!(choice.target.as_ref().map(|a| a.id), Some(account));
+    assert_eq!(choice.renamed.as_deref(), Some("Lumine"));
+    assert!(choice.new_picture);
+
+    sync(&mut store, first.clone());
+    assert_eq!(store.account(account).unwrap().label, "Lumine");
+    assert_eq!(
+        store.account_profile(account).unwrap(),
+        AccountProfile {
+            nickname: Some("Lumine".to_owned()),
+            picture: Some(PICTURE.to_owned()),
+        }
+    );
+    // Again: neither the name nor the picture is news.
+    let again = preview(first, &store, None, planner, archive).unwrap();
+    let choice = &again.choices[again.suggested];
+    assert_eq!(
+        (choice.renamed.as_deref(), choice.new_picture),
+        (None, false)
+    );
+
+    // A name the player gave stays; a sync whose summary HoYoLAB refused
+    // keeps the picture kept before.
+    store.rename_account(account, "Main").unwrap();
+    let refused = FakeHoyolab {
+        picture: None,
+        ..FakeHoyolab::new(10)
+    };
+    let second = fetched(&refused, at("2025-12-11T12:00:00Z"));
+    assert_eq!(second.picture, None);
+    let shown = preview(second.clone(), &store, None, planner, archive).unwrap();
+    assert_eq!(shown.choices[shown.suggested].renamed, None);
+    sync(&mut store, second);
+    assert_eq!(store.account(account).unwrap().label, "Main");
+    assert_eq!(
+        store.account_profile(account).unwrap().picture.as_deref(),
+        Some(PICTURE)
+    );
+
+    // A picture elsewhere than on HoYoverse's servers is never taken.
+    let elsewhere = FakeHoyolab {
+        picture: Some("https://example.com/x.png"),
+        ..FakeHoyolab::new(10)
+    };
+    assert_eq!(
+        fetched(&elsewhere, at("2025-12-12T12:00:00Z")).picture,
+        None
+    );
+
+    // The profile goes with its account (one without wishes nor chronicle).
+    let other = (store.add_account("812345678", Some("812345678"), None))
+        .unwrap()
+        .id;
+    assert_eq!(
+        store.account_profile(other).unwrap(),
+        AccountProfile::default()
+    );
+    store.remove_account(other).unwrap();
 }

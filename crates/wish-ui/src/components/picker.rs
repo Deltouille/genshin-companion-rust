@@ -1,12 +1,12 @@
 //! A picker: a button showing the choice (or a faded placeholder), opening a
-//! list of the options on the raised surface (`Palette::raised`). The option
+//! list of the options on the popover surface, as HeroUI's menus. The option
 //! under the keyboard is shaded, the chosen one ticked; a long list gets a
 //! search field.
 //!
-//! GPUI Kit's `Select` draws its list on the popover surface and its rows with
-//! the theme's hover colours, which can't take the raised surface's without
-//! changing every other hover; so the app keeps its own, on the kit's
-//! `Popover` (which places it and closes it on Escape or a click outside).
+//! GPUI Kit's `Select` draws its rows with the theme's list colours and its
+//! own corners and heights; the app keeps its own list, with layers of the
+//! text colour, on the kit's `Popover` (which places it and closes it on
+//! Escape or a click outside).
 //!
 //! Keyboard: Up and Down move through the options, Enter picks one.
 //!
@@ -300,7 +300,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
             ),
             None => title.to_string(),
         };
-        // The text faded, still over 4.5:1 on the raised surface.
+        // The text faded, still over 4.5:1 on the button's grey.
         let faded = palette.on_raised.opacity(0.8);
         let trigger = Button::new(self.id.clone())
             .px_4()
@@ -334,11 +334,11 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
                 on_change.update(cx, |state, cx| state.set_open(*open, window, cx));
             })
             .track_focus(&focus)
-            .bg(palette.raised)
+            .bg(cx.theme().popover)
             .rounded(cx.theme().radius_lg)
             .text_sm()
-            .text_color(palette.on_raised)
-            .p_1()
+            .text_color(cx.theme().popover_foreground)
+            .p_1p5()
             .w(self.menu_width)
             .content(move |_, window, cx| menu(&for_menu, window, cx))
     }
@@ -384,7 +384,6 @@ impl<V: Clone + PartialEq + 'static> MenuButton<V> {
 
 impl<V: Clone + PartialEq + 'static> RenderOnce for MenuButton<V> {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = theme::palette(cx);
         let state = self.state.read(cx);
         let (open, focus) = (state.open, state.focus.clone());
         let trigger = Button::new(self.id.clone())
@@ -403,11 +402,11 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for MenuButton<V> {
                 on_change.update(cx, |state, cx| state.set_open(*open, window, cx));
             })
             .track_focus(&focus)
-            .bg(palette.raised)
+            .bg(cx.theme().popover)
             .rounded(cx.theme().radius_lg)
             .text_sm()
-            .text_color(palette.on_raised)
-            .p_1()
+            .text_color(cx.theme().popover_foreground)
+            .p_1p5()
             .w(self.menu_width)
             .content(move |_, window, cx| menu(&for_menu, window, cx))
     }
@@ -419,7 +418,7 @@ fn menu<V: Clone + PartialEq + 'static>(
     _: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let on_raised = theme::palette(cx).on_raised;
+    let on_raised = cx.theme().popover_foreground;
     let picker = state.read(cx);
     let shown = picker.shown(cx);
     let (highlighted, selected) = (picker.highlighted, picker.selected);
@@ -431,7 +430,7 @@ fn menu<V: Clone + PartialEq + 'static>(
         div()
             .id(("picker-option", ix))
             .h_flex()
-            .h_8()
+            .h_9()
             .px_3()
             .gap_2()
             .rounded(cx.theme().radius)

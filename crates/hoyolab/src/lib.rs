@@ -1,5 +1,6 @@
 //! A small HoYoLAB client for one Genshin Impact account (overseas servers):
-//! the game accounts behind a cookie, their characters as the Battle
+//! the game accounts behind a cookie, the player as the Battle Chronicle's
+//! summary shows them (the profile picture), their characters as the Battle
 //! Chronicle shows them (level, constellation, talents, the equipped
 //! weapon), what HoYoLAB keeps for a while only (the Spiral Abyss, the
 //! Imaginarium Theater, the Traveler's Diary: [`chronicle`]), and an
@@ -28,8 +29,8 @@ mod secret;
 pub mod transport;
 
 pub use client::{
-    CharacterDetail, Client, Constellation, EquippedWeapon, GameAccount, OwnedCharacter, Skill,
-    genshin_server,
+    CharacterDetail, Client, Constellation, EquippedWeapon, GameAccount, OwnedCharacter, Player,
+    Skill, genshin_server,
 };
 pub use cookie::Cookie;
 pub use error::{Error, Result};

@@ -58,7 +58,7 @@ pub(super) fn weapons_tab(
             cx,
         );
     }
-    let room = card_room(window);
+    let room = card_room(window, cx);
     let colors = cx.theme();
     let (foreground, muted) = (colors.foreground, colors.muted_foreground);
     let count = |n: usize| format::count(n as u64);
@@ -180,7 +180,7 @@ fn entry(
         .h_flex()
         .gap_3()
         .p_2()
-        .rounded(theme.radius_lg)
+        .rounded(wish_ui::theme::inner_radius(cx))
         .bg(theme.muted)
         .cursor_pointer()
         .hover(|this| this.bg(theme.accent))

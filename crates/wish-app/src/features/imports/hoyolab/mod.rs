@@ -237,6 +237,10 @@ impl HoyolabSync {
         let target = (fetched.choices.get(targets[*choice]))
             .and_then(|choice| choice.target.as_ref().map(|account| account.id));
         let nickname = fetched.account.nickname.clone();
+        // The name and the picture count as changes too.
+        let profile = (fetched.choices.get(targets[*choice])).map_or(0, |choice| {
+            usize::from(choice.renamed.is_some()) + usize::from(choice.new_picture)
+        });
         let apply = self.library.update(cx, |library, cx| {
             library.apply_hoyolab_sync(fetched, target, cx)
         });
@@ -250,7 +254,7 @@ impl HoyolabSync {
                         Notice::done(t!(
                             "hoyolab-synced",
                             nickname = nickname.as_str(),
-                            count = plan.changes() + records.changes()
+                            count = plan.changes() + records.changes() + profile
                         )),
                         cx,
                     );

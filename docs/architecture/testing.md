@@ -60,7 +60,7 @@ and dialog, light and dark, as PNG. It downloads the images a page needs and wai
 
 | Variable | Effect |
 | --- | --- |
-| `SCREENSHOT_ONLY=overview,banners` | only the captures whose names start with these |
+| `SCREENSHOT_ONLY=overview,banners` | only the captures whose names start with these (`rail` for the folded sidebar and its menu, unfolded again after; `account-` for the account menu and Switch Account) |
 | `SCREENSHOT_WIDTH=2000`, `SCREENSHOT_HEIGHT=1500` | a wider or taller window (a whole page, the two-column layouts) |
 | `SCREENSHOT_LANGUAGE=fr` | the pages in French (English otherwise, whatever the data folder says) |
 | `SCREENSHOT_WEAPON=coolsteel` | another weapon's page than Amos' Bow |
@@ -90,7 +90,7 @@ writing commands take the folder's lock, so they stop while the app is open.
 | `import-snapshot <file>`, `export <file>` | merge a snapshot; write one |
 | `find-link`, `fetch-game <link>`, `import-game <link>` | find the history link on this computer; show what an import from the game would add; do it |
 | `undo <id>`, `summary`, `backup` | undo an import (`summary` lists the ids); the counters, pity and 50/50 per account; a backup now |
-| `hoyolab-check [--raw DIR]` | read a cookie from stdin (echo off) and print what HoYoLAB tells of the account (and whether the chronicle's answers read), writing nothing, never printing the cookie or the authkey; `--raw` saves HoYoLAB's answers |
+| `hoyolab-check [--raw DIR]` | read a cookie from stdin (echo off) and print what HoYoLAB tells of the account (its profile picture, and whether the chronicle's answers read), writing nothing, never printing the cookie or the authkey; `--raw` saves HoYoLAB's answers |
 | `hoyolab-fetch [--uid U]`, `hoyolab-sync [--uid U]` | what a sync would change (the collection, the chronicle); do it (`--from FILE --uid U` reads saved answers, offline) |
 | `check-good <file>`, `import-good <file>` | what a GOOD import would change; do it (`--uid U` or `--account NAME`, else the only account, else a new "Main") |
 

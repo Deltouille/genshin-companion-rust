@@ -54,7 +54,7 @@ impl WeaponsView {
         // What the account has of it, under the banner.
         let copies = self.my_copies(weapon, page.refinable, cx);
         let theme = cx.theme();
-        let width = crate::shell::content_width(window);
+        let width = crate::shell::content_width(window, cx);
 
         // The banner: the stars, the description and the facts beside the
         // wish art, which stands upright (half as wide as tall).

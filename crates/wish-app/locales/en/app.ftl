@@ -5,6 +5,9 @@ app-menu-import-file = Import File…
 app-menu-sync-hoyolab = Sync from HoYoLAB…
 app-menu-import-good = Import a GOOD file…
 app-menu-quit = Quit
+app-menu-toggle-sidebar = Show or Hide the Sidebar
+app-sidebar-collapse = Collapse the sidebar ({ $keys })
+app-sidebar-expand = Expand the sidebar ({ $keys })
 
 app-close = Close
 app-cancel = Cancel
@@ -30,7 +33,12 @@ app-nav-diary = Traveler’s Diary
 app-nav-import = Import
 app-nav-settings = Settings
 app-nav-credits = Credits
-app-account = Account
+app-account-menu = Account: { $name }
+app-account-switch = Switch Account…
+app-account-edit = Edit This Account…
+app-account-switch-title = Switch Account
+app-account-shown = { $name }, shown now
+app-account-add = Add an Account…
 
 ## Opening the data
 

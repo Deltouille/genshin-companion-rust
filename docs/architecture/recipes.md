@@ -47,7 +47,8 @@ pages or `CLAUDE.md` if a sentence there became wrong.
 1. A `Page` variant (or one in the feature's page enum) in `crates/wish-app/src/shell/page.rs`.
 2. The view: a `RenderOnce` with props if it has no state of its own, else an entity the shell creates once in
    `Shell::new` and renders in `render_page`. A big page: entity + `model.rs` + `sections/` ([pages.md](pages.md)).
-3. A `NavItem::nested` under the feature's group in `crates/wish-app/src/shell/sidebar.rs`.
+3. Its entry in the feature's pages, `Shell::feature_pages`, and its name in `Shell::page_label`
+   (`crates/wish-app/src/shell/sidebar.rs`): the sidebar, its rail's menu and the breadcrumbs take them from there.
 4. Its texts in the feature's `.ftl`.
 5. A capture in `crates/wish-app/examples/screenshot.rs`, and a headless test in `crates/wish-app/tests/shell.rs`
    if it navigates.

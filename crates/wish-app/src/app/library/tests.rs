@@ -444,7 +444,11 @@ mod flows {
         }
     }
 
-    /// One Genshin account, UID 712345678, with Ganyu holding Amos' Bow.
+    /// The profile picture the fake's summary gives.
+    const PICTURE: &str = "https://act-webstatic.hoyoverse.com/hk4e/item_icon/a/b.png";
+
+    /// One Genshin account, UID 712345678, with Ganyu holding Amos' Bow and
+    /// a profile picture.
     fn hoyolab() -> FakeHoyolab {
         let weapon = json!({ "id": 15502, "name": "Amos' Bow", "rarity": 5, "level": 90,
                              "affix_level": 1, "promote_level": 6, "type": 12 });
@@ -454,6 +458,11 @@ mod flows {
                     "getUserGameRolesByCookie",
                     json!({ "list": [{ "game_biz": "hk4e_global", "region": "os_euro",
                         "game_uid": "712345678", "nickname": "Traveler", "level": 60 }] }),
+                ),
+                (
+                    "index?role_id=712345678&server=os_euro",
+                    json!({ "role": { "nickname": "Traveler", "level": 60,
+                        "game_head_icon": PICTURE } }),
                 ),
                 (
                     "character/list",
@@ -545,9 +554,13 @@ mod flows {
         assert_eq!(targets, [None, Some(main)]);
         assert_eq!(account.suggested, 1);
         assert!(account.choices[1].plan.changes() > 0);
-        // The characters, then the chronicle: two Abyss periods, the
-        // Theater, the Diary's month and its log.
-        assert_eq!(fake.asked.lock().unwrap().len(), 8);
+        // The characters, the player's summary, then the chronicle: two Abyss
+        // periods, the Theater, the Diary's month and its log.
+        assert_eq!(fake.asked.lock().unwrap().len(), 9);
+        assert_eq!(account.picture.as_deref(), Some(PICTURE));
+        assert!(account.choices[1].new_picture);
+        // "Main" is a name the player gave: it stays.
+        assert_eq!(account.choices[1].renamed, None);
         assert_eq!(account.choices[1].records.changes(), 2);
 
         let sync = account.clone();
@@ -559,6 +572,9 @@ mod flows {
         app.read(|library| {
             let summary = &library.accounts()[0];
             assert_eq!(summary.account.uid.as_deref(), Some("712345678"));
+            assert_eq!(summary.account.label, "Main");
+            assert_eq!(summary.profile.picture.as_deref(), Some(PICTURE));
+            assert_eq!(summary.profile.nickname.as_deref(), Some("Traveler"));
             let owned = library.owned(Some(main));
             let ganyu = owned.character("ganyu").unwrap();
             assert_eq!((ganyu.level.level, ganyu.constellation), (90, 1));
@@ -575,6 +591,11 @@ mod flows {
         assert_eq!(again[0].choices.len(), 1);
         assert_eq!(again[0].choices[0].plan.changes(), 0);
         assert_eq!(again[0].choices[0].records.changes(), 0);
+        assert_eq!(
+            again[0].choices[0].changes(),
+            0,
+            "the picture is kept already"
+        );
     }
 
     /// A data folder whose one account, "Main", has UID 712345678.

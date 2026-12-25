@@ -109,7 +109,8 @@ can't: undo their import instead.
 
 ## HoYoLAB
 
-The `hoyolab` crate (`crates/hoyolab/`) asks HoYoLAB for the game accounts behind a cookie, their characters as
+The `hoyolab` crate (`crates/hoyolab/`) asks HoYoLAB for the game accounts behind a cookie, the player as the Battle
+Chronicle's summary shows them (`Client::player`: the profile picture chosen in the game), their characters as
 the Battle Chronicle shows them, what it shows for a while only (the Spiral Abyss, the Imaginarium Theater, the
 Traveler's Diary: [chronicle.md](chronicle.md)), and an authkey. It follows genshin.py's endpoints and request signature (no code
 taken; its MIT notice is in Credits). It knows nothing of the app, and has its own `LICENSE` and genshin.py's
@@ -128,7 +129,7 @@ dropped when its requests end. `wishctl`'s HoYoLAB commands read it from stdin w
 
 ```mermaid
 graph LR
-    cookie["Cookie"] --> fetch["service::hoyolab::fetch<br/><i>every Genshin account behind it,<br/>each one's character details and chronicle</i>"]
+    cookie["Cookie"] --> fetch["service::hoyolab::fetch<br/><i>every Genshin account behind it,<br/>each one's character details, profile picture and chronicle</i>"]
     fetch --> preview["service::hoyolab::preview<br/><i>plan_sync and RecordsPlan<br/>against each possible target</i>"]
     preview --> dialog["The preview: counts, each change, notes"]
     dialog -->|"the player picks the account"| apply["Store::apply_hoyolab<br/><i>before-sync backup, one transaction</i>"]
