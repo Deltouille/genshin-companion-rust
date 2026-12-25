@@ -3,7 +3,8 @@
 // crates/wish-core/data/planner.json, in the app's own format: characters
 // (ascension and talent costs), weapons (ascension costs), the materials they
 // use, and the EXP tables, which genshin-db does not have and come from the
-// game's own data (AnimeGameData).
+// game's own data (AnimeGameData), or from the planner.json already there
+// when that source can't be reached.
 //
 // Usage: node tools/extract-genshin-db.mjs [path/to/genshin-db]
 // (defaults to ./genshin-db, a sparse clone of
@@ -161,18 +162,40 @@ for (const [kind, entries] of [
   }
 }
 
-// EXP to go from each level to the next, levels 1 to 89.
+// EXP to go from each level to the next, levels 1 to 89. The game's level
+// tables haven't changed since its release: when their source can't be
+// reached (it asks to sign in since December 2026), the tables of the
+// planner.json already there are kept, and checked the same way.
 const fetchJson = async (file) => {
-  const response = await fetch(`${GAME_DATA}/${file}`);
-  if (!response.ok) fail(`fetching ${file}: HTTP ${response.status}`);
-  return response.json();
+  try {
+    const response = await fetch(`${GAME_DATA}/${file}`);
+    if (!response.ok) {
+      console.warn(`warning: fetching ${file}: HTTP ${response.status}`);
+      return null;
+    }
+    return await response.json();
+  } catch (error) {
+    console.warn(`warning: fetching ${file}: ${error.message}`);
+    return null;
+  }
 };
 const avatarLevels = await fetchJson('AvatarLevelExcelConfigData.json');
 const weaponLevels = await fetchJson('WeaponLevelExcelConfigData.json');
 const upToMax = (rows) =>
   rows.filter((row) => row.level < MAX_LEVEL).sort((a, b) => a.level - b.level);
-const characterExp = upToMax(avatarLevels).map((row) => row.exp);
-const weaponExp = [0, 1, 2, 3, 4].map((rarity) => upToMax(weaponLevels).map((row) => row.requiredExps[rarity]));
+let characterExp, weaponExp, expSource;
+if (avatarLevels && weaponLevels) {
+  characterExp = upToMax(avatarLevels).map((row) => row.exp);
+  weaponExp = [0, 1, 2, 3, 4].map((rarity) => upToMax(weaponLevels).map((row) => row.requiredExps[rarity]));
+  expSource = 'https://gitlab.com/Dimbreath/AnimeGameData (AvatarLevelExcelConfigData, WeaponLevelExcelConfigData)';
+} else {
+  const kept = readJson(outFile);
+  console.warn('warning: the EXP tables are kept from the planner.json already there');
+  ({ character_exp: characterExp, weapon_exp: weaponExp, exp_source: expSource } = kept);
+  if (!Array.isArray(characterExp) || !Array.isArray(weaponExp) || weaponExp.length !== 5) {
+    fail('no EXP tables to keep in planner.json');
+  }
+}
 if (characterExp.length !== MAX_LEVEL - 1) fail(`character EXP table has ${characterExp.length} levels`);
 for (const table of weaponExp) {
   if (table.length !== MAX_LEVEL - 1 || table.some((exp) => !(exp > 0))) fail('weapon EXP table is incomplete');
@@ -182,7 +205,7 @@ const commit = execFileSync('git', ['-C', dbDir, 'rev-parse', 'HEAD'], { encodin
 const byKey = (a, b) => a.key.localeCompare(b.key);
 const planner = {
   source: { repo: 'https://github.com/theBowja/genshin-db', commit },
-  exp_source: 'https://gitlab.com/Dimbreath/AnimeGameData (AvatarLevelExcelConfigData, WeaponLevelExcelConfigData)',
+  exp_source: expSource,
   character_exp: characterExp,
   weapon_exp: weaponExp,
   characters: plannedCharacters.sort(byKey),

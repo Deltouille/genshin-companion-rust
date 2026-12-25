@@ -1,7 +1,7 @@
 {
  "source": {
   "repo": "https://github.com/MadeBaruna/paimon-moe",
-  "commit": "4b873a6decad0384665084c69e9927a9fa266555"
+  "commit": "cfbce3b75a76aff4f2084f6da7c6e1a5dd5cd02a"
  },
  "characters": [
   {
@@ -39,6 +39,12 @@
    "name": "Amber",
    "rarity": 4,
    "item_id": 10000021
+  },
+  {
+   "key": "anastasya",
+   "name": "Anastasya",
+   "rarity": 5,
+   "item_id": 10000149
   },
   {
    "key": "arataki_itto",
@@ -147,6 +153,12 @@
    "name": "Dahlia",
    "rarity": 4,
    "item_id": 10000115
+  },
+  {
+   "key": "danica",
+   "name": "Danica",
+   "rarity": 5,
+   "item_id": 10000147
   },
   {
    "key": "dehya",
@@ -929,6 +941,12 @@
    "name": "Blade of Atonement",
    "rarity": 4,
    "item_id": 12436
+  },
+  {
+   "key": "blazing_lionfang",
+   "name": "Blazing Lionfang",
+   "rarity": 4,
+   "item_id": 12438
   },
   {
    "key": "bloodsoaked_ruins",
@@ -1825,6 +1843,12 @@
    "item_id": 11438
   },
   {
+   "key": "silverdawn",
+   "name": "Silverdawn",
+   "rarity": 5,
+   "item_id": 15517
+  },
+  {
    "key": "silvershower_heartstrings",
    "name": "Silvershower Heartstrings",
    "rarity": 5,
@@ -2093,6 +2117,12 @@
    "name": "Tome of the Eternal Flow",
    "rarity": 5,
    "item_id": 14514
+  },
+  {
+   "key": "torrents_of_spring",
+   "name": "Torrents of Spring",
+   "rarity": 5,
+   "item_id": 12517
   },
   {
    "key": "toukabou_shigure",
