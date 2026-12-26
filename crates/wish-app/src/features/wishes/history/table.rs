@@ -1,7 +1,8 @@
 //! The wish table: one row per wish, filtered by rarity, sorted by a column
 //! (newest first by default), a page at a time. Which rows, in which order,
 //! and each cell's text are `model.rs`'s; this is the kit's delegate that
-//! draws them.
+//! draws them, as HeroUI's secondary table: the columns' names on a grey band
+//! with a short rule between two, the rows under it.
 
 use std::sync::Arc;
 
@@ -11,7 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Size};
 use gpui_kit::{
     App, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, SharedString, Stateful, Styled as _, Window, div, linear_color_stop, linear_gradient,
-    prelude::FluentBuilder as _, rems,
+    prelude::FluentBuilder as _, px, rems,
 };
 use wish_core::data::GameData;
 use wish_core::engine::{Analysis, Pull};
@@ -50,13 +51,16 @@ pub struct PullTable {
     available: Pixels,
 }
 
-/// The card's content inset (`p_4`) in rem: the first column starts there.
-const PAGE_INSET_REMS: f32 = 1.0;
+/// The first column's left padding in rem: its name keeps clear of the
+/// band's round end, and its text starts 1.25 rem into the card.
+const FIRST_PADDING_REMS: f32 = 0.75;
 /// A row's height in rem: room for the item's tile and the cell's padding
 /// above and below.
 pub(super) const ROW_REMS: f32 = 4.0;
-/// The header row's height in rem, as the kit's large table has it.
-pub(super) const HEADER_REMS: f32 = 2.5;
+/// The header row's height in rem: HeroUI's 36 px.
+pub(super) const HEADER_REMS: f32 = 2.25;
+/// The rule between two columns' names, in px (HeroUI's).
+const RULE_PX: f32 = 16.;
 /// The side of an item's tile in rem, big enough to tell the items apart.
 const TILE_REMS: f32 = 3.0;
 
@@ -90,10 +94,10 @@ impl PullTable {
     }
 
     /// A column's width in rem before the spare room is shared out. They add
-    /// up to 60.5 rem, so the table fits a 1280 px window beside the sidebar.
+    /// up to 60.25 rem, so the table fits a 1280 px window beside the sidebar.
     fn base_rems(&self, col: Col) -> f32 {
         match col {
-            Col::Item => 13.5 + PAGE_INSET_REMS,
+            Col::Item => 13.5 + FIRST_PADDING_REMS,
             Col::Kind => 9.5,
             Col::Pity => 4.0,
             Col::RateUp => 8.0,
@@ -102,6 +106,18 @@ impl PullTable {
             Col::Banner => 10.5,
             Col::Roll => 3.5,
             Col::Time => 10.5,
+        }
+    }
+
+    /// A column's width on screen: on a wide window, the item and banner
+    /// names share the spare room rather than leaving it empty on the right.
+    fn width(&self, col: Col) -> Pixels {
+        let base: f32 = self.cols.iter().map(|col| self.base_rems(*col)).sum();
+        // Less a margin for the vertical scrollbar, so no horizontal one appears.
+        let spare = (self.available - self.rem * (base + 1.0)).max(Pixels::ZERO);
+        match col {
+            Col::Item | Col::Banner => self.rem * self.base_rems(col) + spare / 2.,
+            _ => self.rem * self.base_rems(col),
         }
     }
 
@@ -227,28 +243,67 @@ impl TableDelegate for PullTable {
             _ => ColumnSort::Default,
         };
         let column = Column::new(col.key(), col.name()).sort(sort);
-        // On a wide window, the item and banner names share the spare room
-        // rather than leaving it empty on the right.
-        let base: f32 = self.cols.iter().map(|col| self.base_rems(*col)).sum();
-        // Less a margin for the vertical scrollbar, so no horizontal one appears.
-        let spare = (self.available - self.rem * (base + 1.0)).max(Pixels::ZERO);
-        let width = match col {
-            Col::Item | Col::Banner => self.rem * self.base_rems(col) + spare / 2.,
-            _ => self.rem * self.base_rems(col),
-        };
         // The rows are taller than any of the kit's sizes, whose padding is
         // then the narrow default: every column keeps the large one.
         let mut paddings = Size::Large.table_cell_padding();
         if col == Col::Item {
-            // The first column starts its text on the card's inset, like the
-            // cards' content elsewhere.
-            paddings.left = self.rem * PAGE_INSET_REMS;
+            paddings.left = self.rem * FIRST_PADDING_REMS;
         }
-        let column = column.width(width).paddings(paddings);
+        let column = column.width(self.width(col)).paddings(paddings);
         match col {
             Col::Pity | Col::Roll => column.text_right(),
             _ => column,
         }
+    }
+
+    /// The header row on the band, a pixel shorter than the row it holds:
+    /// the kit's rule under that row is cut, the band's edge enough. The band
+    /// is round at the top only, so it and the rows under it, as wide, make
+    /// one shape whatever tints the first row. A short rule stands between
+    /// two columns' names, as in HeroUI's tables.
+    fn render_header(
+        &mut self,
+        _: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> Stateful<Div> {
+        let theme = cx.theme();
+        let height = self.rem * HEADER_REMS;
+        let rule = px(RULE_PX);
+        let mut x = Pixels::ZERO;
+        let mut rules = Vec::new();
+        for col in self.cols.iter().rev().skip(1).rev() {
+            x += self.width(*col);
+            rules.push(
+                div()
+                    .absolute()
+                    .left(x - px(0.5))
+                    .top((height - rule) / 2.)
+                    .w(px(1.))
+                    .h(rule)
+                    .bg(theme.border),
+            );
+        }
+        div()
+            .id("header")
+            .relative()
+            .h(height - px(1.))
+            .rounded_t(theme.radius)
+            .bg(theme::palette(cx).band)
+            .children(rules)
+    }
+
+    /// A column's name: 12 px medium, in the header's grey.
+    fn render_th(
+        &mut self,
+        col_ix: usize,
+        _: &mut Window,
+        _: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        div()
+            .w_full()
+            .text_xs()
+            .font_weight(FontWeight::MEDIUM)
+            .child(self.col(col_ix).name())
     }
 
     fn perform_sort(
@@ -437,6 +492,7 @@ impl super::HistoryView {
             .py_3()
             .border_t_1()
             .border_color(theme.border)
+            .text_sm()
             .child(
                 div()
                     .h_flex()

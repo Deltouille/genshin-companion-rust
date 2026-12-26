@@ -66,6 +66,9 @@ pub struct Palette {
     pub raised: Hsla,
     /// Text on [`Palette::raised`].
     pub on_raised: Hsla,
+    /// A table's header band, set into its card (HeroUI's
+    /// `surface-secondary`), under the columns' names.
+    pub band: Hsla,
     /// What is current or selected: the open group's icon, a chosen filter.
     pub highlight: Hsla,
     /// A text field's fill, set into a card.
@@ -114,6 +117,7 @@ static PALETTES: LazyLock<(Palette, Palette)> = LazyLock::new(|| {
         Palette {
             raised: color("raised"),
             on_raised: color("on_raised"),
+            band: color("band"),
             highlight: color("highlight"),
             field: color("field"),
             shadow_ring: color("shadow.ring"),

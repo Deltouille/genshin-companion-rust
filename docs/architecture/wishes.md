@@ -75,12 +75,14 @@ even rows (four as two by two, `even_columns`) and stretch to the row's tallest;
 thirds, one third) or stack, at a fixed height (`CHART_REMS`).
 
 **A banner type's history** (`crates/wish-app/src/features/wishes/history/`): `model.rs` builds the rows, cells,
-sort and subtitle as pure functions tested on the sample save. `table.rs` draws them with the kit's table: rows
-4 rem tall with the item's icon at 3 rem (the user's choice, `ROW_REMS`), each cell centred; sort by any column
-(kept in the delegate, so `TableState::refresh` keeps it); pages of 25/50/100; a "Type" column (rarity and
-character or weapon) and a "#" column (the wish's number on its banner); 4★ and 5★ rows tinted from `render_tr`.
-The widths add up to 60.5 rem so the table fits a 1280 px window; on a wider one the card measures itself
-(`on_prepaint`) and the item and banner columns share the room. `charts.rs`: the rarity donut, wishes per banner,
+sort and subtitle as pure functions tested on the sample save. `table.rs` draws them with the kit's table, as
+HeroUI's secondary table ([ui.md](ui.md)): the columns' names on a grey band with a short rule between two
+(`render_header`, `render_th`), 14 px text; rows 4 rem tall with the item's icon at 3 rem (the user's choice,
+`ROW_REMS`), each cell centred; sort by any column (kept in the delegate, so `TableState::refresh` keeps it); pages
+of 25/50/100; a "Type" column (rarity and character or weapon) and a "#" column (the wish's number on its banner); 4★
+and 5★ rows tinted from `render_tr`. The widths add up to 60.25 rem so the table fits a 1280 px window; on a wider
+one the table measures itself (`on_prepaint`) and the item and banner columns share the room, so no column is
+resized by hand. `charts.rs`: the rarity donut, wishes per banner,
 each 5★'s pity; the strip hides on windows under 50 rem high, since the table scrolls on its own. `banners.rs`: the
 banner view, the 5★ history then a grid of banner cards. `manual_counting.rs`: +1/+10 and "Add a 4★ or 5★".
 

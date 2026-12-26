@@ -13,6 +13,7 @@
       "app": {
         "raised": "#f4f4f5",
         "on_raised": "#18181b",
+        "band": "#efeff0",
         "highlight": "#006fee",
         "tile.1": "#565962",
         "tile.1.light": "#858892",
@@ -167,6 +168,7 @@
       "app": {
         "raised": "#232325",
         "on_raised": "#fcfcfc",
+        "band": "#232325",
         "highlight": "#338ef7",
         "tile.1": "#565962",
         "tile.1.light": "#858892",

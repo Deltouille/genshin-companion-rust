@@ -65,6 +65,12 @@ several alternatives were turned down.
 - **Controls at the kit's medium size**: buttons, icon buttons, pickers and their rows, fields, chips, segments and the
   pager are 32 px with 14 px text (the user's choice on 2026-11-19, over 44 px buttons and 48 px pickers and fields,
   and over 40 px and 36 px). The sidebar's entries are HeroUI's, 36 px (above). A picker's rows are 36 px.
+- **Tables are HeroUI's secondary table** (the user's choice on 2026-12-25, over its default, a grey frame around a
+  white body, both shown as captures): in their card, the columns' names 12 px medium grey on a band (`band`, HeroUI's
+  `surface-secondary`) set 8 px in, round at the top like a field and flush with the rows, as wide, so the two make
+  one shape (round all over, the band met a tinted first row's square corners: the user chose this over a gap, the
+  same day), a 16 px rule between two names, 36 px high; 14 px rows with a hairline between two; the pager under them.
+  The wish table is the one ([wishes.md](wishes.md)).
 - **Corners, four kinds** (HeroUI's scale): buttons, icon buttons, chips, badges and segments are pills; fields,
   list rows and item tiles take the theme's `radius` (12 px); cards, menus, dialogs and the snackbar `radius.lg`
   (24 px); a surface set inside another (a stat tile, a list in a dialog, an act of the Theater), the small item cards,
@@ -76,10 +82,11 @@ several alternatives were turned down.
 
 `crates/wish-ui/src/theme.json` holds every raw colour, light and dark; nothing else does. The kit's tokens are
 there (with `radius` and `radius.lg`), and the app's own roles are each theme's `app` section, which the kit ignores
-and `theme::palette(cx)` reads: `raised`, `on_raised` and `highlight`, `field`, the `shadow.*` colours of the
-surfaces' edges, `radius.inner`, the 1★–5★ tiles and the `ramp.*` shades. `accent` is the hover state layer, drawn
-over a surface rather than in its place. The tables' backgrounds are transparent: a table shows its card through,
-so its header never squares the card's rounded corners.
+and `theme::palette(cx)` reads: `raised`, `on_raised` and `highlight`, `band` (a table header's), `field`, the
+`shadow.*` colours of the surfaces' edges, `radius.inner`, the 1★–5★ tiles and the `ramp.*` shades. `accent` is
+the hover state layer, drawn over a surface rather than in its place. The tables' backgrounds are transparent: a
+table shows its card through, so its header never squares the card's rounded corners; the wish table's delegate
+draws its header's band itself.
 
 - Rarity text colours: 5★ `#FFB13F` / `#965700`, 4★ `#D28FD6` / `#8E3F94`, 3★ `#7F9CFF` / `#2F5AD8` (dark / light),
   each at 4.5:1 or more on the cards and the grey fills (checked again on 2026-12-25); always beside the written rarity ("5★"), never the only cue.

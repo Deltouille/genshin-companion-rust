@@ -91,6 +91,10 @@ impl HistoryView {
             TableState::new(delegate, window, cx)
                 .sortable(true)
                 .col_movable(false)
+                // The columns size themselves to the table's width (see
+                // `PullTable`); the kit's resize handles would draw a rule
+                // down the header between every two.
+                .col_resizable(false)
         });
         let subscriptions = vec![
             cx.observe(&library, |this, _, cx| this.refresh(cx)),
@@ -308,36 +312,46 @@ impl Render for HistoryView {
                                 .flex_1()
                                 .min_h_0()
                                 .overflow_hidden()
-                                // The table's width decides its columns' (see `PullTable`);
-                                // known once laid out, applied on the next frame.
-                                .on_prepaint({
-                                    let view = cx.entity().downgrade();
-                                    move |bounds, _, cx| {
-                                        cx.defer(move |cx| {
-                                            view.update(cx, |this, cx| {
-                                                this.set_table_width(bounds.size.width, cx)
-                                            })
-                                            .ok();
-                                        })
-                                    }
-                                })
                                 .child(
-                                    // Taller rows than the kit's sizes, for
-                                    // icons big enough to tell apart; the
-                                    // header keeps the large height.
-                                    div().flex_1().min_h_0().text_base().child(
-                                        DataTable::new(&self.table)
-                                            .with_size(Size::Size(
-                                                window.rem_size() * table::ROW_REMS,
-                                            ))
-                                            .header_row_height(
-                                                window.rem_size() * table::HEADER_REMS,
-                                            )
-                                            .bordered(false)
-                                            .accessibility_label(t!(
-                                                "history-table-label",
-                                                title = title.as_str()
-                                            )),
+                                    // HeroUI's secondary table in the card:
+                                    // the header's band set in from its
+                                    // edges, 14 px text, the rows taller than
+                                    // the kit's sizes for icons big enough to
+                                    // tell apart.
+                                    div().flex_1().min_h_0().px_2().pt_2().text_sm().child(
+                                        div()
+                                            .size_full()
+                                            // The table's width decides its columns' (see
+                                            // `PullTable`); known once laid out, applied on
+                                            // the next frame.
+                                            .on_prepaint({
+                                                let view = cx.entity().downgrade();
+                                                move |bounds, _, cx| {
+                                                    cx.defer(move |cx| {
+                                                        view.update(cx, |this, cx| {
+                                                            this.set_table_width(
+                                                                bounds.size.width,
+                                                                cx,
+                                                            )
+                                                        })
+                                                        .ok();
+                                                    })
+                                                }
+                                            })
+                                            .child(
+                                                DataTable::new(&self.table)
+                                                    .with_size(Size::Size(
+                                                        window.rem_size() * table::ROW_REMS,
+                                                    ))
+                                                    .header_row_height(
+                                                        window.rem_size() * table::HEADER_REMS,
+                                                    )
+                                                    .bordered(false)
+                                                    .accessibility_label(t!(
+                                                        "history-table-label",
+                                                        title = title.as_str()
+                                                    )),
+                                            ),
                                     ),
                                 )
                                 .child(self.render_pager(cx)),
