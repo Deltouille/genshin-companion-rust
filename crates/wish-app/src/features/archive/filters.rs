@@ -45,12 +45,13 @@ pub(super) struct FilterGroup {
 /// sort options and the search's placeholder (after a change of language).
 pub(super) fn refresh_texts(
     sort: &Entity<PickerState<Sort>>,
+    orders: Vec<PickerItem<Sort>>,
     search: &Entity<InputState>,
     placeholder: String,
     window: &mut Window,
     cx: &mut App,
 ) {
-    sort.update(cx, |sort, cx| sort.set_items(sort_options(), cx));
+    sort.update(cx, |sort, cx| sort.set_items(orders, cx));
     search.update(cx, |search, cx| {
         search.set_placeholder(placeholder, window, cx)
     });
@@ -65,8 +66,21 @@ pub(super) fn sort_options() -> Vec<PickerItem<Sort>> {
     ]
 }
 
+/// The characters' orders: the lists' own, then by level and by
+/// constellation.
+pub(super) fn character_sort_options() -> Vec<PickerItem<Sort>> {
+    let mut options = sort_options();
+    options.push(PickerItem::new(t!("archive-sort-level"), Sort::Level));
+    options.push(PickerItem::new(
+        t!("archive-sort-constellation"),
+        Sort::Constellation,
+    ));
+    options
+}
+
 /// The bar above a list: search, Filter (with how many are on), the order
-/// and its direction; then a chip for each filter on.
+/// and its direction, and the cards' size where the list has one; then a
+/// chip for each filter on.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn filter_bar(
     search: &Entity<InputState>,
@@ -76,6 +90,7 @@ pub(super) fn filter_bar(
     open_filters: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     reverse: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     clear: Handler,
+    density: Option<gpui::AnyElement>,
     cx: &App,
 ) -> Div {
     let on: Vec<&FilterOption> = groups
@@ -135,7 +150,8 @@ pub(super) fn filter_bar(
                             .menu_width(rems(13.)),
                     ),
                 )
-                .child(direction),
+                .child(direction)
+                .children(density),
         )
         .when(!on.is_empty(), |this| {
             this.child(
@@ -243,12 +259,9 @@ fn filter_button(option: FilterOption, cx: &App) -> Button {
                 .w_full()
                 .h_flex()
                 .gap_2()
-                .child(
-                    div()
-                        .size_6()
-                        .flex_none()
-                        .children(icon.map(|icon| img(icon).size_full())),
-                )
+                // The icon's room only for an icon: a weapon type's long
+                // name ("Épée à deux mains") then fits its column.
+                .children(icon.map(|icon| div().size_6().flex_none().child(img(icon).size_full())))
                 .child(
                     div()
                         .flex_1()

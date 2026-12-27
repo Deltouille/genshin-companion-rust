@@ -5,6 +5,7 @@ use gpui::{App, Context};
 use wish_core::model::{AccountId, Pool};
 
 use super::{ArchivePage, Feature, OverviewTab, Page, Shell, WishPage};
+use crate::features::archive::CharacterTab;
 use crate::features::wishes::history::HistoryTab;
 
 impl Shell {
@@ -77,6 +78,20 @@ impl Shell {
         self.navigate(Page::Archive(ArchivePage::Characters), cx);
         self.archive
             .update(cx, |archive, cx| archive.show_character(key, cx));
+    }
+
+    /// Shows tab `tab` of the character pages.
+    pub fn show_character_tab(&mut self, tab: CharacterTab, cx: &mut Context<Self>) {
+        self.archive
+            .update(cx, |archive, cx| archive.show_tab(tab, cx));
+    }
+
+    /// Shows the characters' list with its cards compact, or not (the
+    /// screenshot tool uses it).
+    pub fn show_characters_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
+        self.navigate(Page::Archive(ArchivePage::Characters), cx);
+        self.archive
+            .update(cx, |archive, cx| archive.set_compact(compact, cx));
     }
 
     /// Opens weapon `key`'s page in the archive.

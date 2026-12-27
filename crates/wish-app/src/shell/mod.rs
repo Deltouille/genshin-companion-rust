@@ -39,7 +39,9 @@ use wish_ui::StyledExt as _;
 
 use crate::app::library::{Library, LoadState};
 use crate::app::{Notices, Session};
-use crate::features::archive::{CharactersView, EditMaterial, ResourcesView, WeaponsView};
+use crate::features::archive::{
+    CharactersView, EditMaterial, OpenPlanner, ResourcesView, WeaponsView,
+};
 use crate::features::chronicle::ChronicleView;
 use crate::features::credits::Credits;
 use crate::features::imports::Imports;
@@ -141,7 +143,14 @@ impl Shell {
     pub fn new(library: Entity<Library>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let session = cx.new(|cx| Session::new(library.clone(), cx));
         let history = cx.new(|cx| HistoryView::new(session.clone(), window, cx));
-        let archive = cx.new(|cx| CharactersView::new(session.clone(), window, cx));
+        // A character's page leads to the planner when it is planned.
+        let to_planner = cx.weak_entity();
+        let open_planner: OpenPlanner = std::rc::Rc::new(move |_, cx| {
+            to_planner
+                .update(cx, |shell, cx| shell.navigate(Page::Planner, cx))
+                .ok();
+        });
+        let archive = cx.new(|cx| CharactersView::new(session.clone(), open_planner, window, cx));
         let weapons = cx.new(|cx| WeaponsView::new(session.clone(), window, cx));
         let planner = cx.new(|cx| PlannerView::new(session.clone(), window, cx));
         // A material's count is set in the planner's inventory dialog, over

@@ -6,6 +6,11 @@
 archive-sort-version = Version
 archive-sort-name = Name
 archive-sort-rarity = Rarity
+archive-sort-level = Level
+archive-sort-constellation = Constellation
+# The cards' size on the characters' list.
+archive-density-comfortable = Comfortable
+archive-density-compact = Compact
 archive-filter = Filter
 archive-filter-count = Filter · { $count }
 archive-order-reversed = Order reversed
@@ -25,7 +30,9 @@ archive-group-rarity = Rarity
 archive-group-collection = Collection
 archive-owned = Owned
 archive-not-owned = Not owned
-archive-new = New
+# A new character or weapon: its card's tooltip, and what a screen reader says of it.
+archive-new-name = { $name } · New
+archive-new-label = { $label }, new
 archive-built-in-data = Using the built-in game data: { $warning }
 archive-add-favourite = Add to favourites
 archive-remove-favourite = Remove from favourites
@@ -39,6 +46,10 @@ archive-to-reach = To reach { $level }
 archive-from-level-one = from level 1
 archive-released-in = Released in
 archive-add-to-planner = Add to the planner
+archive-in-planner = In the planner
+# On the ascension table: the row the character stands at, the one its plan goes to.
+archive-level-now = Now
+archive-level-goal = Goal
 archive-not-planned = { $name } was not added to the planner
 archive-not-added = { $name } wasn’t added
 
@@ -57,18 +68,13 @@ archive-character = Character
 archive-character-missing = This character is not in the game data.
 archive-all-characters = All characters
 archive-stats = Stats
-archive-ascension = Ascension
 archive-talents = Talents
 archive-constellations = Constellations
-archive-base-stats = Base stats
 archive-talent-level = Talent level
 archive-talent-badge = Lv. { $level }
 archive-talents-past-ten = Levels 11 to 15 come from constellations; the materials stop at 10.
 archive-talent-cost = Raising one talent from 1 to { $level }:
-archive-fact-element = Element
 archive-fact-weapon = Weapon
-archive-fact-region = Region
-archive-fact-affiliation = Affiliation
 archive-fact-birthday = Birthday
 archive-fact-constellation = Constellation
 archive-character-planned = { $name } is in the planner, from level { $level } to 90 with talents to 10.
@@ -78,7 +84,9 @@ archive-remove-character-help = The level, constellation and talents you entered
 archive-lower-talent = Lower { $talent }
 archive-raise-talent = Raise { $talent }
 archive-held-weapon = { $name } · R{ $refinement } · { $level }/{ $cap }
-archive-no-weapon-held = None: give it one on a weapon’s page
+archive-no-weapon = No weapon
+# A copy another character holds, in the picker of a character's weapon.
+archive-weapon-held-by = { $weapon } (held by { $holder })
 archive-my-character = My character
 archive-constellation = Constellation
 archive-characters-not-saved = Your characters were not saved

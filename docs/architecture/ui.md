@@ -64,6 +64,17 @@ several alternatives were turned down.
   the inventory" for the Battle Pass (its rewards still to come aren't in the bag; "Count in Still needed" counts
   them without writing them), Fragile Resin in the days (the resin a day is the player's to set), the weekly bosses'
   3 a week (no reliable averages to embed), groups of plans (a feature of its own).
+- **The characters' pages** (the user's choices the same day, from a fourth brief): a card's ☆ and × shown on
+  hover (a favourite's ★ stays), Comfortable or Compact cards, the orders by level and constellation, "Owned" and "Not
+  owned" among the filters; on a character's page, its weapon picked there, "In the planner" once planned, its rows
+  marked on the ascension table, the notices in the bottom right corner. Fixed with them: the weapon types' names cut
+  in the filter drawer, the cards' full names on hover. Already there: the bar's one row, the owned and not owned
+  sections with their counts, the drawer's "Clear all" and Done, the talents' costs at their own slider. Then, after
+  trying them: a dot instead of the "New" badge, which crowded the level; on a character's page, "My character" in
+  the banner (the facts on one line above it), three tabs under it (Stats, Talents, Constellations), and the
+  ascension table picking the level whose cost shows beside it, in place of the level slider and its stats card.
+  Turned down: four tabs ("My character" in one), two ("Stats and ascension", "Talents and constellations"), a
+  shorter banner with the card under it.
 - **Item cards** (characters, weapons, materials, wished items): the picture on its rarity tile (`stars_tile`:
   dark top left to light bottom right, the same in both themes), over a strip of `Palette::raised` with the name or
   count (`tile_label`). The archive's three lists share one card (`item_card`, the user's ask on 2026-11-17).
@@ -72,7 +83,8 @@ several alternatives were turned down.
   hairline ring (the `field` tokens, `theme::field_shadow`), so they read on a white card and on the grey page.
   **Tabs** (`Segmented`) are HeroGPUI's: a grey pill track, the current one a white pill edged as a card. The current
   sidebar entry is on the grey fill. Dialogs are HeroGPUI's modals, white without border (`open_dialog`); the snackbar
-  is a floating white surface (`theme::overlay_shadow`).
+  is a floating white surface (`theme::overlay_shadow`), in the window's bottom right corner (the user's ask on
+  2026-12-27: centred, it covered the tables).
 - **The window is HeroUI Pro's AppLayout with its default sidebar** (the user's ask on 2026-12-25): the sidebar along
   the window's left edge, the whole height, with a hairline at its right (`app.sidebar.edge`, HeroUI's
   `--sidebar-edge-outline`), on the surfaces' colour rather than HeroUI's page colour (the user kept the floating

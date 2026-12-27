@@ -115,6 +115,7 @@ use gpui::{
 };
 
 pub use app::{AppAssets, ImageDownloads, Library, Services, Session};
+pub use features::archive::CharacterTab;
 pub use features::settings::SettingsTab;
 pub use features::wishes::history::HistoryTab;
 pub use shell::{

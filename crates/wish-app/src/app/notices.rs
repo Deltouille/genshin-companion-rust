@@ -202,8 +202,9 @@ impl Render for Notices {
                 cx,
             )
         });
-        // Centred under the page, beside the sidebar as it is, 24 px above the
-        // window's edge; the newest lowest, all as wide as the widest.
+        // In the window's bottom right corner, 24 px from its edges, off the
+        // page's tables (the user's ask on 2026-12-27); the newest lowest,
+        // all as wide as the widest.
         div()
             .absolute()
             .bottom_6()
@@ -211,7 +212,7 @@ impl Render for Notices {
             .right_0()
             .px_6()
             .h_flex()
-            .justify_center()
+            .justify_end()
             .child(div().v_flex().items_stretch().gap_2().children(bars))
     }
 }

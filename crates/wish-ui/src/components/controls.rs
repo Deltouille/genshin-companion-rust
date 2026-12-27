@@ -23,6 +23,10 @@ use crate::{Icon, IconName};
 /// fill. `.primary()` puts it on the accent, `.danger()` on red, [`Button::quiet`]
 /// takes the fill away. Give it a label: an icon-only button is an
 /// [`icon_button`].
+///
+/// A button taller than the control (a card) takes its height (`.h(…)`), not
+/// its content's: while a press plays, HeroGPUI lays one sized by its content
+/// out at 32 px, and a press off the middle of it is lost.
 pub fn button(id: impl Into<ElementId>) -> Button {
     Button::new(id)
 }

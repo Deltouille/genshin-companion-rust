@@ -20,9 +20,11 @@ use std::rc::Rc;
 
 use super::super::card_rows::CardRows;
 use super::super::filters::{self, FilterGroup, FilterOption};
-use super::super::shared::{ItemCard, corner_button, item_card, section_title};
+use super::super::shared::{
+    ItemCard, card_tip, corner_button, item_card, section_title, shown_on_hover,
+};
 use super::CharactersView;
-use super::model::{self, CharacterCard, Filters};
+use super::model::{self, CharacterCard, Filters, Status};
 use crate::app::images::Images;
 use wish_core::planner::PlannerData;
 use wish_ui::format;
@@ -54,12 +56,13 @@ impl CharactersView {
             weapons: &self.weapons,
             stars: &self.stars,
             favourites: self.favourites,
+            status: self.status,
             sort: self.sort,
             reversed: self.reversed,
         };
         let filtered = filters.any();
         let list = model::list(&planner, &archive, &owned, &filters);
-        let room = CardRows::room(window, cx);
+        let room = CardRows::room(window, cx).compact(self.compact);
         let cards = self.cards.clone();
         let (mine_count, other_count) = (list.mine.len(), list.others.len());
         let mine_cards = cards.grid("owned", mine_count, room, |ix| {
@@ -69,6 +72,7 @@ impl CharactersView {
             self.card(&list.others[ix], &planner, &images, cx)
         });
 
+        let density = self.density_switch(cx).into_any_element();
         let theme = cx.theme();
         let view = cx.entity();
         let groups = self.filter_groups(view.downgrade(), cx);
@@ -84,6 +88,7 @@ impl CharactersView {
                 cx.notify();
             }),
             clear,
+            Some(density),
             cx,
         );
 
@@ -209,12 +214,30 @@ impl CharactersView {
                 toggle: toggle(Rc::new(move |this| Self::toggle(&mut this.stars, stars))),
             })
             .collect();
-        let collection = vec![FilterOption {
-            label: t!("archive-favourites").into(),
+        // What the account owns, or not: one at most, a click on the one on
+        // turning it off.
+        let status = |status: Status, label: String| FilterOption {
+            label: label.into(),
             icon: None,
-            on: this.favourites,
-            toggle: toggle(Rc::new(|this| this.favourites = !this.favourites)),
-        }];
+            on: this.status == status,
+            toggle: toggle(Rc::new(move |this| {
+                this.status = if this.status == status {
+                    Status::All
+                } else {
+                    status
+                };
+            })),
+        };
+        let collection = vec![
+            status(Status::Owned, t!("archive-owned")),
+            status(Status::NotOwned, t!("archive-not-owned")),
+            FilterOption {
+                label: t!("archive-favourites").into(),
+                icon: None,
+                on: this.favourites,
+                toggle: toggle(Rc::new(|this| this.favourites = !this.favourites)),
+            },
+        ];
         vec![
             FilterGroup {
                 title: t!("archive-group-element"),
@@ -244,10 +267,29 @@ impl CharactersView {
                 this.weapons.clear();
                 this.stars.clear();
                 this.favourites = false;
+                this.status = Status::All;
                 cx.notify();
             })
             .ok();
         })
+    }
+
+    /// Shows the cards compact, or not.
+    pub(crate) fn set_compact(&mut self, compact: bool, cx: &mut Context<Self>) {
+        self.compact = compact;
+        cx.notify();
+    }
+
+    /// The cards' size: comfortable (the archive's), or compact, more a row.
+    fn density_switch(&self, cx: &mut Context<Self>) -> wish_ui::Segmented {
+        wish_ui::Segmented::new("density")
+            .option(t!("archive-density-comfortable"))
+            .option(t!("archive-density-compact"))
+            .selected(usize::from(self.compact))
+            .on_select(cx.listener(|this, ix: &usize, _, cx| {
+                this.compact = *ix == 1;
+                cx.notify();
+            }))
     }
 
     /// Opens the filter drawer, with the keyboard in it (Escape closes it).
@@ -328,7 +370,20 @@ impl CharactersView {
                         this.confirm_disown(key.clone(), name.clone(), window, cx);
                     }
                 }));
-                div().h_flex().gap_1().child(star).child(remove)
+                // Out of the picture's way until the card is hovered (or the
+                // keyboard is in them); a favourite's star stays.
+                let (star_focus, remove_focus) = (cx.focus_handle(), cx.focus_handle());
+                div()
+                    .h_flex()
+                    .gap_1()
+                    .map(|this| {
+                        if favourite {
+                            this.child(star)
+                        } else {
+                            this.child(shown_on_hover(star, &star_focus))
+                        }
+                    })
+                    .child(shown_on_hover(remove, &remove_focus))
             }
             None => div().child(
                 corner_button(
@@ -360,9 +415,12 @@ impl CharactersView {
                 corner: Some(corner.into_any_element()),
                 summary: owned.map(|(summary, _)| summary),
                 new: character.new,
+                compact: self.compact,
             },
             cx,
         )
+        // The whole name, for one the strip cuts, and whether it is new.
+        .tooltip(card_tip(&character.name, character.new))
         .on_click(cx.listener(move |this, _, _, cx| this.show_character(&key, cx)))
         .into_any_element()
     }

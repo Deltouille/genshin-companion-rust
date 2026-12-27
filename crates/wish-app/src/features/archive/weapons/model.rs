@@ -119,7 +119,8 @@ pub(super) fn list(
         .filter(|w| !filters.favourites || favourite(&w.key))
         .collect();
     match filters.sort {
-        Sort::Newest => shown.sort_by(|a, b| {
+        // The characters' orders aren't offered for weapons.
+        Sort::Newest | Sort::Level | Sort::Constellation => shown.sort_by(|a, b| {
             version(&b.key)
                 .cmp(&version(&a.key))
                 .then_with(|| b.rarity.cmp(&a.rarity))

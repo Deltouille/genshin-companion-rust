@@ -73,7 +73,7 @@ impl WeaponsView {
                 .splash(page.art.as_deref())
                 .map(|art| (art, 0.5, 1.15)),
             images.backdrop(page.art.as_deref()),
-            width,
+            (width, 0.55, &self.hero),
             window,
             cx,
         );

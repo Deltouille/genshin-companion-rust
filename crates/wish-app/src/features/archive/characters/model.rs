@@ -17,6 +17,16 @@ use wish_ui::format;
 use super::super::Sort;
 use super::super::shared::release;
 
+/// Which of the two parts of the list show: both, or only what the account
+/// owns, or only what it doesn't.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Status {
+    #[default]
+    All,
+    Owned,
+    NotOwned,
+}
+
 /// What narrows and orders the list.
 pub(super) struct Filters<'a> {
     /// Lowercase; empty for none.
@@ -27,6 +37,7 @@ pub(super) struct Filters<'a> {
     pub stars: &'a BTreeSet<u8>,
     /// Only the account's favourites.
     pub favourites: bool,
+    pub status: Status,
     pub sort: Sort,
     /// The order turned round.
     pub reversed: bool,
@@ -40,6 +51,7 @@ impl Filters<'_> {
             || !self.weapons.is_empty()
             || !self.stars.is_empty()
             || self.favourites
+            || self.status != Status::All
     }
 }
 
@@ -120,6 +132,11 @@ pub(super) fn list(
         .filter(|c| filters.weapons.is_empty() || filters.weapons.contains(c.weapon.as_str()))
         .filter(|c| filters.stars.is_empty() || filters.stars.contains(&c.rarity))
         .filter(|c| !filters.favourites || owned.character(&c.key).is_some_and(|o| o.favourite))
+        .filter(|c| match filters.status {
+            Status::All => true,
+            Status::Owned => owned.character(&c.key).is_some(),
+            Status::NotOwned => owned.character(&c.key).is_none(),
+        })
         .collect();
     match filters.sort {
         Sort::Newest => shown.sort_by(|a, b| {
@@ -131,6 +148,17 @@ pub(super) fn list(
         Sort::Rarity => {
             shown.sort_by(|a, b| b.rarity.cmp(&a.rarity).then_with(|| a.name.cmp(&b.name)))
         }
+        // What the account has, highest first; the characters it doesn't
+        // have by name, after.
+        Sort::Level => shown.sort_by(|a, b| {
+            let level = |c: &Character| owned.character(&c.key).map(|o| o.level);
+            level(b).cmp(&level(a)).then_with(|| a.name.cmp(&b.name))
+        }),
+        Sort::Constellation => shown.sort_by(|a, b| {
+            let constellation =
+                |c: &Character| owned.character(&c.key).map(|o| (o.constellation, o.level));
+            (constellation(b).cmp(&constellation(a))).then_with(|| a.name.cmp(&b.name))
+        }),
     }
     if filters.reversed {
         shown.reverse();
@@ -166,29 +194,22 @@ pub(super) fn list(
     }
 }
 
-/// A character's stats at one level, and what reaching it costs.
+/// The row of the ascension table `level` stands at: the last bound it has
+/// reached (80/90 for a character at 85/90); none before the first.
+pub(super) fn row_at(bounds: &[Level], level: Level) -> Option<usize> {
+    bounds.iter().rposition(|bound| *bound <= level)
+}
+
+/// What reaching one level costs a character.
 pub(super) struct Stats {
     /// "Lv. 80/90".
     pub level_label: String,
-    /// Base HP, ATK and DEF, then the stat its ascensions raise.
-    pub rows: [(String, String); 4],
     /// From level 1, EXP as books.
     pub cost: BTreeMap<MaterialId, u64>,
 }
 
-/// `character`'s stats at the level its slider is on (`level`, an index into
-/// [`Level::steps`]).
-pub(super) fn stats(
-    planner: &PlannerData,
-    archive: &ArchiveData,
-    character: &Character,
-    page: &CharacterPage,
-    level: usize,
-) -> Stats {
-    let levels = Level::steps();
-    let level = levels[level.min(levels.len() - 1)];
-    let stats = archive.stats(page, level);
-    let count = |value: f64| format::count(value.round() as u64);
+/// What `character` spends from level 1 to `level`.
+pub(super) fn stats(planner: &PlannerData, character: &Character, level: Level) -> Stats {
     let cost = planner
         .character_cost(
             character,
@@ -201,15 +222,6 @@ pub(super) fn stats(
         .materials_with_exp();
     Stats {
         level_label: t!("archive-level-cap", level = level.level, cap = level.cap()),
-        rows: [
-            (format::stat("Base HP"), count(stats.hp)),
-            (format::stat("Base ATK"), count(stats.attack)),
-            (format::stat("Base DEF"), count(stats.defense)),
-            (
-                format::stat(&page.stats.special),
-                special(page, stats.special),
-            ),
-        ],
         cost,
     }
 }
@@ -224,10 +236,9 @@ fn special(page: &CharacterPage, value: f64) -> String {
     }
 }
 
-/// The stats at each bound of each ascension phase, as the game writes the
-/// level: "20/20" before ascending, "20/40" after. Level, HP, ATK, DEF and
-/// the ascension stat.
-pub(super) fn ascension(archive: &ArchiveData, page: &CharacterPage) -> Vec<[String; 5]> {
+/// The bounds of the ascension phases, the rows of the ascension table: each
+/// phase's first level and its cap ("20/20" before ascending, "20/40" after).
+pub(super) fn ascension_bounds() -> Vec<Level> {
     const BOUNDS: [(u8, u8); 14] = [
         (1, 0),
         (20, 0),
@@ -245,16 +256,26 @@ pub(super) fn ascension(archive: &ArchiveData, page: &CharacterPage) -> Vec<[Str
         (90, 6),
     ];
     (BOUNDS.iter())
-        .filter_map(|&(level, phase)| {
-            let level = Level::new(level, phase)?;
+        .filter_map(|&(level, phase)| Level::new(level, phase))
+        .collect()
+}
+
+/// The stats at each bound of each ascension phase ([`ascension_bounds`]), as
+/// the game writes the level. Level, HP, ATK, DEF and the ascension stat.
+pub(super) fn ascension(archive: &ArchiveData, page: &CharacterPage) -> Vec<(Level, [String; 5])> {
+    (ascension_bounds().into_iter())
+        .map(|level| {
             let stats = archive.stats(page, level);
-            Some([
-                format!("{}/{}", level.level, level.cap()),
-                format::count(stats.hp.round() as u64),
-                format::count(stats.attack.round() as u64),
-                format::count(stats.defense.round() as u64),
-                special(page, stats.special),
-            ])
+            (
+                level,
+                [
+                    format!("{}/{}", level.level, level.cap()),
+                    format::count(stats.hp.round() as u64),
+                    format::count(stats.attack.round() as u64),
+                    format::count(stats.defense.round() as u64),
+                    special(page, stats.special),
+                ],
+            )
         })
         .collect()
 }
@@ -319,6 +340,7 @@ mod tests {
             weapons: &none,
             stars: &stars,
             favourites: false,
+            status: Status::All,
             sort: Sort::Name,
             reversed: false,
         };
@@ -348,6 +370,55 @@ mod tests {
                 .iter()
                 .all(|c| c.element == "Pyro" && c.weapon == "Bow")
         );
+
+        // By constellation, the favourite still first; owned only, or not.
+        let by_constellation = Filters {
+            sort: Sort::Constellation,
+            ..filters
+        };
+        let list = super::list(planner, archive, &owned, &by_constellation);
+        let mine: Vec<&str> = list.mine.iter().map(|c| c.key.as_str()).collect();
+        assert_eq!(mine, ["xiangling", "bennett", "ganyu"]);
+        let owned_only = Filters {
+            status: Status::Owned,
+            ..filters
+        };
+        assert!(owned_only.any());
+        let list = super::list(planner, archive, &owned, &owned_only);
+        assert_eq!((list.mine.len(), list.others.len()), (3, 0));
+        let not_owned = Filters {
+            status: Status::NotOwned,
+            ..filters
+        };
+        let list = super::list(planner, archive, &owned, &not_owned);
+        assert_eq!((list.mine.len(), list.others.len()), (0, list.total - 3));
+    }
+
+    #[test]
+    fn the_owned_characters_go_by_level() {
+        let (planner, archive) = data();
+        let mut ganyu = OwnedCharacter::new("ganyu");
+        ganyu.level = Level::MAX;
+        let mut bennett = OwnedCharacter::new("bennett");
+        bennett.level = Level::new(40, 1).unwrap();
+        let owned = Collection {
+            characters: vec![OwnedCharacter::new("amber"), bennett, ganyu],
+            ..Collection::default()
+        };
+        let none = BTreeSet::new();
+        let filters = Filters {
+            query: "",
+            elements: &none,
+            weapons: &none,
+            stars: &BTreeSet::new(),
+            favourites: false,
+            status: Status::All,
+            sort: Sort::Level,
+            reversed: false,
+        };
+        let list = list(planner, archive, &owned, &filters);
+        let mine: Vec<&str> = list.mine.iter().map(|c| c.key.as_str()).collect();
+        assert_eq!(mine, ["ganyu", "bennett", "amber"]);
     }
 
     #[test]
@@ -355,18 +426,23 @@ mod tests {
         let (planner, archive) = data();
         let ganyu = planner.character("ganyu").unwrap();
         let page = archive.character("ganyu").unwrap();
-        let top = Level::steps().len() - 1;
-        let at_90 = stats(planner, archive, ganyu, page, top);
+        let at_90 = stats(planner, ganyu, Level::MAX);
         assert_eq!(at_90.level_label, "Lv. 90/90");
-        assert_eq!(at_90.rows[3].0, "CRIT DMG");
-        assert!(at_90.rows[3].1.ends_with('%'), "{:?}", at_90.rows);
         assert!(at_90.cost.contains_key(&MORA));
-        assert!(stats(planner, archive, ganyu, page, 0).cost.is_empty());
+        assert!(stats(planner, ganyu, Level::START).cost.is_empty());
 
         let rows = ascension(archive, page);
         assert_eq!(rows.len(), 14);
+        // Ganyu's ascensions raise her CRIT DMG.
+        assert!(rows[13].1[4].ends_with('%'), "{:?}", rows[13]);
+        let bounds: Vec<Level> = rows.iter().map(|(level, _)| *level).collect();
+        assert_eq!(bounds, ascension_bounds());
+        assert_eq!(row_at(&bounds, Level::MAX), Some(13));
+        // 85/90: past the 80/90 bound.
+        assert_eq!(row_at(&bounds, Level::new(85, 6).unwrap()), Some(12));
+        assert_eq!(row_at(&bounds, Level::START), Some(0));
         assert_eq!(
-            (rows[0][0].as_str(), rows[13][0].as_str()),
+            (rows[0].1[0].as_str(), rows[13].1[0].as_str()),
             ("1/20", "90/90")
         );
 

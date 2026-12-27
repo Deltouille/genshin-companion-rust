@@ -15,8 +15,8 @@ use anyhow::{Context as _, Result, bail};
 use gpui::{AppContext as _, HeadlessAppContext};
 use wish_app::app::{Notice, notify};
 use wish_app::{
-    ArchivePage, ChroniclePage, HistoryTab, ImportFromGame, Library, OverviewTab, Page, Services,
-    Shell, WishPage,
+    ArchivePage, CharacterTab, ChroniclePage, HistoryTab, ImportFromGame, Library, OverviewTab,
+    Page, Services, Shell, WishPage,
 };
 use wish_core::AppPaths;
 use wish_core::collection::{OwnedCharacter, OwnedWeapon};
@@ -899,6 +899,15 @@ fn main() -> Result<()> {
         });
         settle(&mut cx)?;
         shoot(&mut cx, format!("characters-{mode_name}"))?;
+        // The cards compact, more a row; then back.
+        cx.update(|cx| shell.update(cx, |shell, cx| shell.show_characters_compact(true, cx)));
+        for _ in 0..4 {
+            cx.advance_clock(Duration::from_millis(300));
+            settle(&mut cx)?;
+        }
+        shoot(&mut cx, format!("characters-compact-{mode_name}"))?;
+        cx.update(|cx| shell.update(cx, |shell, cx| shell.show_characters_compact(false, cx)));
+        settle(&mut cx)?;
         // A click on the third owned card's star (Amber's on the sample save)
         // makes it a favourite; a second click takes it back.
         for shot in ["characters-favourite", ""] {
@@ -922,10 +931,35 @@ fn main() -> Result<()> {
         cx.advance_clock(Duration::from_secs(1));
         cx.run_until_parked();
 
-        // One character's page (its sections stack: a tall window shows more).
+        // One character's page, on each of its tabs, then one the account
+        // doesn't own (no "My character" in its banner).
         cx.update(|cx| shell.update(cx, |shell, cx| shell.open_character("ganyu", cx)));
         settle(&mut cx)?;
         shoot(&mut cx, format!("character-{mode_name}"))?;
+        for (tab, name) in [
+            (CharacterTab::Talents, "talents"),
+            (CharacterTab::Constellations, "constellations"),
+            (CharacterTab::Stats, ""),
+        ] {
+            cx.update(|cx| shell.update(cx, |shell, cx| shell.show_character_tab(tab, cx)));
+            for _ in 0..2 {
+                cx.advance_clock(Duration::from_millis(300));
+                settle(&mut cx)?;
+            }
+            if !name.is_empty() {
+                shoot(&mut cx, format!("character-{name}-{mode_name}"))?;
+            }
+        }
+        cx.update(|cx| shell.update(cx, |shell, cx| shell.open_character("mika", cx)));
+        // The buttons it shares with Ganyu's page (the plan's, the picked
+        // row) change colour through a fade.
+        for _ in 0..2 {
+            cx.advance_clock(Duration::from_millis(300));
+            settle(&mut cx)?;
+        }
+        shoot(&mut cx, format!("character-unowned-{mode_name}"))?;
+        cx.update(|cx| shell.update(cx, |shell, cx| shell.open_character("ganyu", cx)));
+        settle(&mut cx)?;
 
         // Messages (snackbars), over the character's page: work done, then
         // work that failed.

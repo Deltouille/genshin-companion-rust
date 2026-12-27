@@ -47,6 +47,9 @@
   the wish table passes the window's height, so it fills its card.
 - A pressed HeroGPUI button lifts its skin out of the flow to shrink it (GPUI has no paint transform), so a
   full-width button in a box sized by its content loses its width under the pointer, and the release misses it.
+  A tall button sized by its content falls the same way to the control's height (32 px), centred in its row: only a
+  band across its middle still takes the release. The archive's cards lost most clicks so; give a tall button its
+  height (`item_card`, tested by `a_card_takes_a_press_anywhere_on_it`).
   HeroGPUI's popover sizes its trigger to its content: `wish_ui::picker` stretches it (`items_stretch`). A
   headless click that dispatches the press and the release in one go never shows it: the screenshot tool's click
   draws frames while the button is held.

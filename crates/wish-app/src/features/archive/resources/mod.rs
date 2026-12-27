@@ -143,6 +143,7 @@ impl Render for ResourcesView {
                             corner: None,
                             summary: owned.then(|| format::count(tile.owned)),
                             new: false,
+                            compact: false,
                         },
                         cx,
                     )

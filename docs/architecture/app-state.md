@@ -166,7 +166,7 @@ once the data is open, and checks every half hour whether a sync is due.
 
 ## Notices
 
-`notify(Notice::done(…) | Notice::failed(…), cx)` from anywhere shows a snackbar centred under the page
+`notify(Notice::done(…) | Notice::failed(…), cx)` from anywhere shows a snackbar in the window's bottom right corner
 (`app/notices.rs`). Done goes after 4 s (longer for a long message, 10 s at most); Failed stays until closed; three
 at most, newest lowest. `Notice::failure(what, &error)` words a failure as "what: why". The shell draws them
 deferred at `NOTICES_PRIORITY`, above dialogs, menus and tooltips. Never HeroGPUI's toasts: they need a viewport

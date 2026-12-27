@@ -25,7 +25,7 @@ mod resources;
 mod shared;
 mod weapons;
 
-pub use characters::CharactersView;
+pub use characters::{CharacterTab, CharactersView, OpenPlanner};
 pub use resources::{EditMaterial, ResourcesView};
 pub use weapons::WeaponsView;
 
@@ -40,6 +40,10 @@ enum Sort {
     Newest,
     Name,
     Rarity,
+    /// The owned characters by level, highest first (characters only).
+    Level,
+    /// By constellation, highest first (characters only).
+    Constellation,
 }
 
 /// `levels` as picker options ("80/90"), standing for their index.

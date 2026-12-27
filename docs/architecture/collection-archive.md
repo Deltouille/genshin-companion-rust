@@ -105,7 +105,7 @@ The pages (`crates/wish-app/src/features/archive/`) are three entities with the 
 
 | Page | What it shows |
 | --- | --- |
-| Characters | the account's characters first (level and constellation, ☆, ×), the others faded with +; filters (element, weapon, rarity, owned, favourites), sort and its direction; a character's page: the hero banner (the art over its blurred backdrop), "My character", stats at the slider's level and what reaching it costs, ascension, talents at the talent slider with their cost, constellations; "Add to the planner" |
+| Characters | the account's characters first (level and constellation; ☆ and × shown while the card is hovered or the keyboard is in them, a favourite's ★ always; `shared::shown_on_hover`), the others faded with +, a new one with a dot; the full name on hover (and "new"); filters (element, weapon, rarity, owned or not, favourites), sort by version, name, rarity, level or constellation, and its direction; Comfortable or Compact cards (`COMPACT_CARD_REMS`, `Room::compact`); a character's page: the hero banner (the art over its blurred backdrop; the facts on one line; "My character" in it when owned: level, constellation, talents, its weapon picked among the account's copies of its type, taken from whoever held it), then three tabs (`CharacterTab`): Stats (the ascension table, a row of which picks the level whose cost shows beside it; the row it stands at and its plan's goal marked, `model::row_at`), Talents (at the talent slider, with their cost), Constellations; "Add to the planner", or "In the planner" (to the planner, through `OpenPlanner`) once planned |
 | Weapons | the same for weapons, a card showing the best refinement and the copies ("R3 · ×2"); a weapon's page with "My copies" (one row per group of copies alike: same level, refinement, holder and favourite), stats at the level slider, the passive at the refinement; each copies row edits its first copy (level over `Level::weapon_steps`, refinement, "Held by" among the owned characters of that weapon type, favourite, "Remove one" after asking), its pickers (`CopyControls`) kept in step with the stored copies (`sync_copies`) |
 | Resources (the user's ask on 2026-11-17) | every material of the game data (placeholders apart) in sections as the game's bag sorts them (`planner::MaterialKinds`, which the planner's "Still needed" groups by too), with the account's count; a search and "Owned only"; a click opens the planner's inventory dialog over the page, the counts alone |
 
@@ -115,5 +115,5 @@ which a test keeps empty.
 
 Shared by the three: `filters.rs` (the filter bar, after genshinlist.vercel.app's: a search, "Filter" opening the
 app's own drawer, "Sort by", the direction button, chips for the filters on) and `shared.rs` (`item_card`, the list
-card of all three pages; the hero banner, facts, level badge, stats table), and `card_rows.rs` (`CardRows`: the
+card of all three pages; the hero banner, as tall as what it holds (`HeroHeight`), facts, level badge, stats table), and `card_rows.rs` (`CardRows`: the
 cards in rows, only those near the window built).

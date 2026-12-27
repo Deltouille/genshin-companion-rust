@@ -137,6 +137,11 @@ impl<V: Clone + PartialEq + 'static> PickerState<V> {
         self.items.len()
     }
 
+    /// Its options, in order.
+    pub fn items(&self) -> &[PickerItem<V>] {
+        &self.items
+    }
+
     pub fn selected_value(&self) -> Option<&V> {
         self.selected
             .and_then(|ix| self.items.get(ix))

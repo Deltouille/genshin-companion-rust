@@ -29,6 +29,7 @@ use std::rc::Rc;
 use super::Sort;
 use super::card_rows::CardRows;
 use super::filters::{self, FilterGroup, FilterOption};
+use super::shared::HeroHeight;
 use crate::app::{Library, Session};
 use copies::CopyControls;
 use wish_ui::format;
@@ -57,6 +58,8 @@ pub struct WeaponsView {
     drawer_focus: FocusHandle,
     /// The list's cards, only the rows near the window built.
     cards: CardRows,
+    /// How tall a page's banner was drawn last.
+    hero: HeroHeight,
     /// The weapon whose page is open (a genshin-db key).
     pub(super) open: Option<String>,
     /// The pickers of the open weapon's copies.
@@ -81,7 +84,14 @@ impl WeaponsView {
             cx.observe_in(&library, window, |this, _, window, cx| {
                 // A change of language among others.
                 let placeholder = t!("archive-search-weapon");
-                filters::refresh_texts(&this.sort_select, &this.search, placeholder, window, cx);
+                filters::refresh_texts(
+                    &this.sort_select,
+                    filters::sort_options(),
+                    &this.search,
+                    placeholder,
+                    window,
+                    cx,
+                );
                 this.sync_copies(cx);
                 cx.notify();
             }),
@@ -113,6 +123,7 @@ impl WeaponsView {
             drawer: wish_ui::DrawerState::default(),
             drawer_focus: cx.focus_handle(),
             cards: CardRows::default(),
+            hero: HeroHeight::default(),
             open: None,
             copies: Vec::new(),
             level,

@@ -17,7 +17,7 @@ use wish_ui::StyledExt as _;
 
 use super::super::card_rows::CardRows;
 use super::super::filters;
-use super::super::shared::{ItemCard, corner_button, item_card, section_title};
+use super::super::shared::{ItemCard, card_tip, corner_button, item_card, section_title};
 use super::WeaponsView;
 use super::model::{self, Filters, WeaponCard};
 use crate::app::images::Images;
@@ -72,6 +72,7 @@ impl WeaponsView {
                 cx.notify();
             }),
             Self::clear_filters(&view),
+            None,
             cx,
         );
 
@@ -205,9 +206,12 @@ impl WeaponsView {
                 corner: Some(corner.into_any_element()),
                 summary: weapon.summary.clone(),
                 new: weapon.new,
+                compact: false,
             },
             cx,
         )
+        // The whole name, for one the strip cuts, and whether it is new.
+        .tooltip(card_tip(&weapon.name, weapon.new))
         .on_click(cx.listener(move |this, _, _, cx| this.show_weapon(&key, cx)))
         .into_any_element()
     }

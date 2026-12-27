@@ -7,7 +7,7 @@
 //! a second. A grid here is as tall as all its rows, and builds only those
 //! within half a window of what shows; the others are empty room.
 //!
-//! The cards are all one size ([`CARD_REMS`] wide, [`card_height`] tall), so a
+//! The cards are all one size ([`card_rems`] wide, [`card_height`] tall), so a
 //! row's place follows from its number. Where a grid sits on the page is read
 //! from the frame before (it moves only by the scroll since, which the page's
 //! [`ScrollHandle`] says); the page draws again on every scroll, so the rows
@@ -24,7 +24,7 @@ use gpui::{
 };
 use wish_ui::StyledExt as _;
 
-use super::shared::{CARD_REMS, card_height};
+use super::shared::{card_height, card_rems};
 
 /// The room between two cards, across and down, in rems (`gap_5`).
 const GAP_REMS: f32 = 1.25;
@@ -48,6 +48,16 @@ pub(super) struct Room {
     rem: Pixels,
     /// The grids' width until one is drawn: the page's, without its padding.
     width: Pixels,
+    /// The cards at the compact density's size.
+    compact: bool,
+}
+
+impl Room {
+    /// The cards at the compact density's size, or not.
+    pub(super) fn compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
 }
 
 impl CardRows {
@@ -62,6 +72,7 @@ impl CardRows {
         Room {
             rem,
             width: crate::shell::content_width(window, cx) - rem * PADDING_REMS,
+            compact: false,
         }
     }
 
@@ -76,8 +87,8 @@ impl CardRows {
     ) -> AnyElement {
         let id = id.into();
         let rem = room.rem;
-        let (card_width, gap) = (rem * CARD_REMS, rem * GAP_REMS);
-        let pitch = card_height(rem) + gap;
+        let (card_width, gap) = (rem * card_rems(room.compact), rem * GAP_REMS);
+        let pitch = card_height(rem, room.compact) + gap;
         let placed = self.placed.borrow().get(&id).copied();
         let width = placed
             .map(|(bounds, _)| bounds.size.width)
