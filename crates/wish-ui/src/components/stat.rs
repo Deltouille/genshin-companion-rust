@@ -1,8 +1,11 @@
-//! Figures: a stat tile, a big number, a label, a stat block.
+//! Figures: a stat tile, a big number, a pity gauge, a label, a stat block.
 
 use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Div, FontWeight, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    App, Div, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    px, relative, rems,
 };
 use herogpui::theme::ActiveTheme as _;
 
@@ -43,6 +46,116 @@ pub fn big_number(value: impl Into<SharedString>, color: Hsla) -> Div {
         .font_weight(FontWeight::BLACK)
         .text_color(color)
         .child(value.into())
+}
+
+/// Where pity stands out of `hard` (the wish that guarantees the rarity): a
+/// bar filled in `color`, and at `soft`, when known, a mark with its number
+/// under it, where the odds start to climb. Hovering it says what the mark
+/// is. A meter, not a progress bar: pity is no work under way.
+///
+/// Drawn here rather than with HeroGPUI's `Meter`, whose fill takes only the
+/// theme's roles, not a rarity's colour: its track, though (8 px, the
+/// `default` fill).
+pub fn pity_gauge(
+    id: impl Into<ElementId>,
+    pity: u32,
+    hard: u32,
+    soft: Option<u32>,
+    color: Hsla,
+    cx: &App,
+) -> Stateful<Div> {
+    gauge(id.into(), Gauge::Full, pity, hard, soft, color, cx)
+}
+
+/// The same, 4 px thin and without the mark's number, for a line among many
+/// (each 5★ of a history): the mark alone, at the same place on every line.
+pub fn pity_bar(
+    id: impl Into<ElementId>,
+    pity: u32,
+    hard: u32,
+    soft: Option<u32>,
+    color: Hsla,
+    cx: &App,
+) -> Stateful<Div> {
+    gauge(id.into(), Gauge::Thin, pity, hard, soft, color, cx)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gauge {
+    Full,
+    Thin,
+}
+
+fn gauge(
+    id: ElementId,
+    kind: Gauge,
+    pity: u32,
+    hard: u32,
+    soft: Option<u32>,
+    color: Hsla,
+    cx: &App,
+) -> Stateful<Div> {
+    let colors = &cx.theme().colors;
+    let at = |wish: u32| relative((wish as f32 / hard.max(1) as f32).clamp(0., 1.));
+    // The track's height, and the mark's: it stands out of the track by a
+    // quarter of a rem each side, so it shows over the fill as well as over
+    // the track.
+    let (height, mark_height) = match kind {
+        Gauge::Full => (rems(0.5), rems(1.)),
+        Gauge::Thin => (rems(0.25), rems(0.75)),
+    };
+    let mark = soft.map(|soft| {
+        div()
+            .absolute()
+            .left(at(soft))
+            .top(rems(-0.25))
+            .ml(px(-1.))
+            .w(px(2.))
+            .h(mark_height)
+            .rounded_full()
+            .bg(colors.muted)
+    });
+    let track = div()
+        .relative()
+        .w_full()
+        .h(height)
+        .rounded_full()
+        .bg(colors.default.color)
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .h(height)
+                .w(at(pity))
+                .rounded_full()
+                .bg(color),
+        )
+        .children(mark);
+    // Its number centred under the mark.
+    let number = soft.filter(|_| kind == Gauge::Full).map(|soft| {
+        div().relative().w_full().h(rems(1.)).child(
+            div()
+                .absolute()
+                .left(at(soft))
+                .ml(rems(-1.))
+                .w(rems(2.))
+                .text_center()
+                .text_xs()
+                .text_color(colors.muted)
+                .child(soft.to_string()),
+        )
+    });
+    div()
+        .id(id)
+        .v_flex()
+        .gap_1()
+        .child(track)
+        .children(number)
+        .when_some(soft, |this, soft| {
+            let text = SharedString::from(t!("ui-soft-pity", pity = soft));
+            this.tooltip(move |window, cx| crate::Tooltip::new(text.clone()).build(window, cx))
+        })
 }
 
 /// A small muted label above a value.

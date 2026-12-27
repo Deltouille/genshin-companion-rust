@@ -12,9 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use chrono::Weekday;
 use wish_core::planner::{
-    BattlePassRewards, BoxKind, BoxPicks, CustomItem, Inventory, Level, MaterialId, PlanEntry,
-    PlanTarget, PlanTotals, PlannerData, ResinEstimate, ResinOptions,
+    BattlePassRewards, BoxKind, BoxPicks, Crafting, CustomItem, Inventory, Level, MaterialId,
+    MaterialKind, MaterialKinds, PlanEntry, PlanTarget, PlanTotals, PlannerData, ResinEstimate,
+    ResinOptions,
 };
 use wish_ui::format;
 
@@ -58,6 +60,17 @@ pub(super) struct PassModel {
     pub left: Vec<(BoxKind, u64)>,
 }
 
+/// How the page counts, besides the plan and the bag.
+pub(super) struct Counting<'a> {
+    pub resin: &'a ResinOptions,
+    /// Whether a tier short is crafted from the tiers below.
+    pub crafting: Crafting,
+    /// The entries the player paused: shown, left out of every count.
+    pub paused: &'a BTreeSet<i64>,
+    /// The game's day on the account's server: which domains are open.
+    pub day: Weekday,
+}
+
 /// The Battle Pass as the page counts it: its rewards still to come, the
 /// series picked for its boxes, and whether "Still needed" counts them.
 pub(super) struct PassInput<'a> {
@@ -82,6 +95,8 @@ pub(super) struct EntryModel {
     /// What it needs and still lacks after the entries before it.
     pub materials: MaterialsModel,
     pub resin: ResinEstimate,
+    /// The player paused it: no materials, no resin.
+    pub paused: bool,
 }
 
 impl EntryModel {
@@ -164,6 +179,10 @@ pub(super) struct KnownMaterial {
     pub lack: u64,
     /// Crafted from the tiers below, shown on the tile.
     pub crafted: u64,
+    /// Its kind, for "Still needed"'s groups.
+    pub kind: MaterialKind,
+    /// A domain gives it, and is open today.
+    pub open_today: bool,
     pub tip: String,
 }
 
@@ -201,19 +220,32 @@ impl PlannerModel {
         plan: &[PlanEntry],
         inventory: &Inventory,
         planner: &PlannerData,
-        resin: &ResinOptions,
+        counting: &Counting,
         pass: Option<PassInput>,
     ) -> Self {
+        let resin = counting.resin;
+        // The paused entries take no part of the bag: the others share it.
+        let active: Vec<PlanEntry> = (plan.iter())
+            .filter(|entry| !counting.paused.contains(&entry.id))
+            .cloned()
+            .collect();
         // The pass's share is worked out either way: the drawer shows where
         // its boxes would go.
-        let shared = pass
-            .as_ref()
-            .map(|pass| planner.allocate_with(plan, inventory, pass.rewards, pass.picks));
+        let shared = pass.as_ref().map(|pass| {
+            planner.allocate_with_crafting(
+                &active,
+                inventory,
+                pass.rewards,
+                pass.picks,
+                counting.crafting,
+            )
+        });
         let counted = pass.as_ref().is_some_and(|pass| pass.counted);
+        let alone = || planner.allocate_crafting(&active, inventory, counting.crafting);
         let (allocation, share) = match shared {
             Some((with, share)) if counted => (with, Some(share)),
-            Some((_, share)) => (planner.allocate(plan, inventory), Some(share)),
-            None => (planner.allocate(plan, inventory), None),
+            Some((_, share)) => (alone(), Some(share)),
+            None => (alone(), None),
         };
         // What the pass adds to each material, when it counts.
         let mut from_pass: BTreeMap<MaterialId, u64> = BTreeMap::new();
@@ -223,29 +255,47 @@ impl PlannerModel {
                 *from_pass.entry(id).or_default() += count;
             }
         }
-        let entries: Vec<EntryModel> = (plan.iter().zip(&allocation.entries))
-            .map(|(entry, share)| {
-                let materials = materials(
-                    &share.needed,
-                    &share.missing,
-                    &share.crafted,
-                    Count::Entry,
-                    inventory,
-                    &from_pass,
-                    planner,
-                );
+        let tiles = Tiles {
+            inventory,
+            from_pass: &from_pass,
+            planner,
+            kinds: MaterialKinds::new(planner),
+            day: counting.day,
+        };
+        // Every entry in the plan's order; the active ones with their share,
+        // in the same order.
+        let mut shares = allocation.entries.iter();
+        let entries: Vec<EntryModel> = (plan.iter())
+            .map(|entry| {
+                if counting.paused.contains(&entry.id) {
+                    let mut card = describe(
+                        entry,
+                        MaterialsModel::default(),
+                        ResinEstimate::default(),
+                        planner,
+                    );
+                    card.paused = true;
+                    return card;
+                }
+                let Some(share) = shares.next() else {
+                    return describe(
+                        entry,
+                        MaterialsModel::default(),
+                        ResinEstimate::default(),
+                        planner,
+                    );
+                };
+                let materials =
+                    tiles.materials(&share.needed, &share.missing, &share.crafted, Count::Entry);
                 let resin = planner.resin_estimate(&share.missing.materials, resin);
                 describe(entry, materials, resin, planner)
             })
             .collect();
-        let total = materials(
+        let total = tiles.materials(
             &allocation.needed,
             &allocation.missing,
             &allocation.crafted,
             Count::Plan,
-            inventory,
-            &from_pass,
-            planner,
         );
         let in_order = |counts: &BTreeMap<MaterialId, u64>| {
             let mut list: Vec<(MaterialId, u64)> = counts.iter().map(|(&id, &n)| (id, n)).collect();
@@ -364,21 +414,44 @@ fn describe(
         ranges,
         materials,
         resin,
+        paused: false,
     }
 }
 
 /// A list's materials: the known ones in the game's inventory order (EXP
 /// lacking may come out as other books than the EXP needed), then the others
 /// by name, each with its tooltip.
+/// What the tiles of a list are worked out from, besides its counts.
+struct Tiles<'a> {
+    inventory: &'a Inventory,
+    /// What the Battle Pass adds to each material, when it counts.
+    from_pass: &'a BTreeMap<MaterialId, u64>,
+    planner: &'a PlannerData,
+    kinds: MaterialKinds,
+    /// The game's day: which domains are open.
+    day: Weekday,
+}
+
+impl Tiles<'_> {
+    fn materials(
+        &self,
+        needed: &PlanTotals,
+        missing: &PlanTotals,
+        crafted: &BTreeMap<MaterialId, u64>,
+        count: Count,
+    ) -> MaterialsModel {
+        materials(needed, missing, crafted, count, self)
+    }
+}
+
 fn materials(
     needed: &PlanTotals,
     missing: &PlanTotals,
     crafted: &BTreeMap<MaterialId, u64>,
     count: Count,
-    inventory: &Inventory,
-    from_pass: &BTreeMap<MaterialId, u64>,
-    planner: &PlannerData,
+    tiles: &Tiles,
 ) -> MaterialsModel {
+    let (inventory, from_pass, planner) = (tiles.inventory, tiles.from_pass, tiles.planner);
     let pass_of = |item: &CustomItem| match item {
         CustomItem::Material(id) => from_pass.get(id).copied().unwrap_or(0),
         CustomItem::Named(_) => 0,
@@ -423,11 +496,24 @@ fn materials(
             if crafted > 0 {
                 tip = t!("planner-tip-crafted", tip = tip, crafted = crafted);
             }
+            // A domain's material: its days, and whether it is open today.
+            let open_today = material.farmable_on(tiles.day);
+            if !material.days.is_empty() {
+                let days: Vec<String> = material.days.iter().map(|d| format::weekday(*d)).collect();
+                let days = days.join(", ");
+                tip = if open_today {
+                    t!("planner-tip-domain-today", tip = tip, days = days)
+                } else {
+                    t!("planner-tip-domain", tip = tip, days = days)
+                };
+            }
             KnownMaterial {
                 id,
                 need,
                 lack,
                 crafted,
+                kind: tiles.kinds.of(material),
+                open_today,
                 tip,
             }
         })
@@ -474,8 +560,66 @@ mod tests {
         )
     }
 
+    /// The page as it counts by default (crafting, nothing paused, on a
+    /// Monday), with `pass`.
+    fn build_with(
+        plan: &[PlanEntry],
+        inventory: &Inventory,
+        paused: &BTreeSet<i64>,
+        pass: Option<PassInput>,
+    ) -> PlannerModel {
+        let resin = ResinOptions::default();
+        let counting = Counting {
+            resin: &resin,
+            crafting: Crafting::On,
+            paused,
+            day: Weekday::Mon,
+        };
+        PlannerModel::build(plan, inventory, data(), &counting, pass)
+    }
+
     fn build(plan: &[PlanEntry], inventory: &Inventory) -> PlannerModel {
-        PlannerModel::build(plan, inventory, data(), &ResinOptions::default(), None)
+        build_with(plan, inventory, &BTreeSet::new(), None)
+    }
+
+    #[test]
+    fn a_paused_entry_counts_for_nothing() {
+        let plan = [ganyu(1), ganyu(2)];
+        let both = build(&plan, &Inventory::default());
+        let one = build_with(&plan, &Inventory::default(), &BTreeSet::from([1]), None);
+        assert!(one.entries[0].paused && one.entries[0].materials.is_empty());
+        assert!(!one.entries[1].paused);
+        // The second entry alone: it lacks what the first lacked before.
+        assert_eq!(one.entries[1].materials, both.entries[0].materials);
+        let mora = |model: &PlannerModel| {
+            (model.total.known.iter())
+                .find(|line| line.id == MORA)
+                .map_or(0, |line| line.lack)
+        };
+        assert_eq!(mora(&one) * 2, mora(&both));
+    }
+
+    #[test]
+    fn a_domain_s_material_says_its_days() {
+        // Built on a Monday: Ganyu's Diligence books come on Tuesdays,
+        // Fridays and Sundays.
+        let model = build(&[ganyu(1)], &Inventory::default());
+        let books: Vec<&KnownMaterial> = (model.total.known.iter())
+            .filter(|line| line.kind == MaterialKind::TalentBooks)
+            .filter(|line| line.tip.contains("Diligence"))
+            .collect();
+        assert_eq!(books.len(), 3);
+        for book in books {
+            assert!(!book.open_today);
+            assert!(book.tip.contains("Tue, Fri, Sun"), "{}", book.tip);
+        }
+        let mora = (model.total.known.iter())
+            .find(|line| line.id == MORA)
+            .unwrap();
+        assert_eq!(
+            (mora.kind, mora.open_today),
+            (MaterialKind::MoraAndExp, false)
+        );
     }
 
     #[test]
@@ -484,11 +628,10 @@ mod tests {
         let rewards = BattlePassData::embedded().remaining(20, true, RewardPlan::NoArtifactExp);
         let plan = [ganyu(1)];
         let with = |counted| {
-            PlannerModel::build(
+            build_with(
                 &plan,
                 &Inventory::default(),
-                data(),
-                &ResinOptions::default(),
+                &BTreeSet::new(),
                 Some(PassInput {
                     rewards: &rewards,
                     picks: BoxPicks::default(),
@@ -638,7 +781,7 @@ mod tests {
         assert_eq!(guides.crafted, 9);
         assert_eq!(guides.lack, 63 - 9);
         assert!(
-            guides.tip.ends_with("; 9 crafted from the tiers below"),
+            guides.tip.contains("; 9 crafted from the tiers below"),
             "{}",
             guides.tip
         );

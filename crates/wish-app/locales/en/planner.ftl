@@ -46,6 +46,9 @@ planner-tip-plan = { $name }: { $need } for the whole plan, { $owned } owned, { 
 planner-tip-plan-pass = { $name }: { $need } for the whole plan, { $owned } owned, { $pass } from the Battle Pass, { $lack } still to get
 planner-tip-crafted = { $tip }; { $crafted } crafted from the tiers below
 planner-tip-unknown = { $tip } (not in the game data)
+# A talent book or weapon material: the days its domain gives it.
+planner-tip-domain = { $tip } · domain on { $days }
+planner-tip-domain-today = { $tip } · domain on { $days }, open today
 
 ## Still needed
 
@@ -200,3 +203,21 @@ planner-pass-left = { $count ->
 planner-pass-reset = Reset to 0
 planner-pass-reset-help = Sets the level back to 0, as a new period does.
 planner-pass-done = Done
+
+## Pausing an entry, the compact view, "Still needed"'s switches
+
+planner-pause-tooltip = Pause { $name }: kept in the plan, left out of what it costs
+planner-resume-tooltip = Resume { $name }
+planner-paused-note = Paused: left out of "Still needed" and the resin.
+planner-entries-paused = { $count ->
+        [one] { $count } entry
+       *[other] { $count } entries
+    } · { $paused } paused
+planner-compact = Compact view
+planner-missing-only = Missing only
+planner-crafting = Craft from lower tiers
+planner-crafting-not-saved = Crafting from lower tiers wasn't saved
+planner-all-covered = Your inventory covers everything.
+# "Still needed"'s group of the materials a custom entry names, not in the game data.
+planner-named-materials = Typed by hand
+planner-talents-to = All talents to

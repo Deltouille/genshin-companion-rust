@@ -18,6 +18,7 @@ mod page_frame;
 mod pager;
 mod picker;
 mod pity_chart;
+mod pull_list;
 mod rich_text;
 mod segmented;
 mod snackbar;
@@ -44,10 +45,11 @@ pub use page_frame::PageFrame;
 pub use pager::Pager;
 pub use picker::{MenuButton, Picker, PickerEvent, PickerItem, PickerState, menu_button, picker};
 pub use pity_chart::{PityPoint, pity_chart};
+pub use pull_list::{PullLine, open_pull_list};
 pub use rich_text::rich_text;
 pub use segmented::Segmented;
 pub use snackbar::snackbar;
-pub use stat::{big_number, stat, stat_label, stat_tile};
+pub use stat::{big_number, pity_bar, pity_gauge, stat, stat_label, stat_tile};
 pub use widgets::{
     Field, Link, RadioGroup, Slider, SliderEvent, SliderState, SliderValue, Switch, Tooltip, field,
     progress, spinner, v_form,

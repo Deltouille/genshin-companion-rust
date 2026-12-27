@@ -276,10 +276,21 @@ mod plan {
         let order: Vec<i64> = store.plan(account).unwrap().iter().map(|e| e.id).collect();
         assert_eq!(order, [leak_id, ganyu_id]);
 
+        // Paused, an entry stays in the plan; resumed, it counts again.
+        store.set_plan_entry_paused(leak_id, true).unwrap();
+        assert_eq!(store.plan(account).unwrap().len(), 2);
+        let paused = store.paused_plan_entries(account).unwrap();
+        assert_eq!(paused.into_iter().collect::<Vec<_>>(), [leak_id]);
+        store.set_plan_entry_paused(leak_id, false).unwrap();
+        assert!(store.paused_plan_entries(account).unwrap().is_empty());
+        store.set_plan_entry_paused(leak_id, true).unwrap();
+
+        // Removed, it is no longer paused either.
         store.remove_plan_entry(leak_id).unwrap();
         let plan = store.plan(account).unwrap();
         assert_eq!(plan.len(), 1);
         assert_eq!(plan[0].target, ganyu([(6, 9); 3]));
+        assert!(store.paused_plan_entries(account).unwrap().is_empty());
     }
 
     #[test]
@@ -756,6 +767,12 @@ mod allocation {
         assert_eq!(missing, [0, 13, 108]);
         assert_eq!(nectar.map(|id| shared.crafted(id)), [0, 38, 0]);
         assert_eq!(nectar.map(|id| shared.entries[0].crafted(id)), [0, 38, 0]);
+
+        // Without crafting, each tier lacks what the bag doesn't hold of it.
+        let raw = data.allocate_crafting(&plan, &inventory, wish_core::planner::Crafting::Off);
+        let missing = nectar.map(|id| raw.missing.materials.get(&id).copied().unwrap_or(0));
+        assert_eq!(missing, [0, 96 - 45, 129 - 21]);
+        assert!(raw.crafted.is_empty());
     }
 }
 
@@ -951,5 +968,44 @@ mod custom_weapons {
             })
             .unwrap();
         assert_eq!(store.plan(account).unwrap()[0].target, edited);
+    }
+}
+
+mod domains_and_kinds {
+    use chrono::{DateTime, Utc, Weekday};
+    use wish_core::model::Server;
+    use wish_core::planner::{MaterialKind, MaterialKinds, PlannerData, game_day};
+
+    fn at(time: &str) -> DateTime<Utc> {
+        time.parse().unwrap()
+    }
+
+    #[test]
+    fn the_game_day_turns_at_four_on_the_server_s_clock() {
+        // 2026-12-27 is a Sunday. In Europe (UTC+1), 03:30 on Monday is still
+        // Sunday's game day; 04:30 is Monday's.
+        let europe = Some(Server::Europe);
+        assert_eq!(game_day(at("2026-12-28T02:30:00Z"), europe), Weekday::Sun);
+        assert_eq!(game_day(at("2026-12-28T03:30:00Z"), europe), Weekday::Mon);
+        // Asia (UTC+8) turns earlier.
+        assert_eq!(
+            game_day(at("2026-12-27T20:30:00Z"), Some(Server::Asia)),
+            Weekday::Mon
+        );
+    }
+
+    #[test]
+    fn domains_give_their_books_on_their_days_and_sundays() {
+        let data = PlannerData::embedded();
+        let freedom = (data.materials().iter())
+            .find(|m| m.name.english() == "Teachings of Freedom")
+            .unwrap();
+        assert!(freedom.farmable_on(Weekday::Mon) && freedom.farmable_on(Weekday::Sun));
+        assert!(!freedom.farmable_on(Weekday::Tue));
+        let kinds = MaterialKinds::new(data);
+        assert_eq!(kinds.of(freedom), MaterialKind::TalentBooks);
+        let mora = data.material(wish_core::planner::MORA).unwrap();
+        assert!(!mora.farmable_on(Weekday::Sun));
+        assert_eq!(kinds.of(mora), MaterialKind::MoraAndExp);
     }
 }

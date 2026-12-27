@@ -3,6 +3,9 @@
 
 overview-title = Overview
 overview-uid = UID { $uid }
+# Under the account's name: when its wishes were last imported, from the game or a file.
+overview-uid-imported = UID { $uid } · last import { $date }
+overview-imported = Last import { $date }
 overview-no-wishes = No wishes yet
 overview-no-wishes-help = Import your wish history from the game, or your paimon.moe data: in paimon.moe, open Settings and choose Export, or download the save file from your Google Drive. Import both to keep the history paimon.moe holds from before the game’s last six months.
 overview-no-wishes-manual = Or open a banner in the sidebar to count your wishes by hand.
@@ -81,10 +84,16 @@ overview-none-yet = None yet
 overview-rate-won = 50/50 won
 overview-won-lost = { $won } won · { $lost } lost
 overview-guaranteed = Guaranteed
-overview-guaranteed-at = Guaranteed at { $pity }
 overview-five-pity = 5★ pity
 overview-four-pity = 4★ pity
-overview-history = { $pool } history
+# The chevron of a banner type's card: its history page, on the banner view.
+overview-details = { $pool } in detail
+# After the 5★ pity in large: out of the wish that guarantees one.
+overview-out-of = / { $cap }
+overview-pity-of = { $pity } / { $cap }
+overview-five-summary = { $count } · average pity { $pity }
+overview-latest = Latest
+overview-latest-five = { $name } · pity { $pity }
 overview-wish-count = { $count ->
         [one] { $count } wish
        *[other] { $count } wishes
@@ -98,18 +107,16 @@ overview-unknown-items = { $count ->
        *[other] { $count } wishes have
     } an item this version doesn’t know.
 overview-manual-counters = Counters typed by hand in paimon.moe.
-overview-total = Total
-overview-share = Share
-overview-average = Avg. pity
-overview-character = Character
-overview-weapon = Weapon
-# A row of the 5★/4★ table: "Won 50/50" or "Won 75/25".
-overview-won-odds = Won { $odds }
 overview-no-five = No 5★ yet.
-overview-every-five = Every 5★ and its pity, latest first
-overview-pill-won = won the { $odds }
-overview-pill-lost = lost the { $odds }
-overview-pill-guaranteed = guaranteed
+overview-latest-fives = Latest 5★
+overview-see-all = See all
+overview-pity = Pity { $pity }
+overview-all-fives = Every 5★
+overview-all-fives-help = { $count } × 5★ over every banner type, the latest first.
+overview-period-half-year = 6 months
+overview-period-year = 1 year
+overview-period-all = All
+overview-no-wishes-in-period = No wishes in this period.
 overview-per-month = Wishes per month
 overview-one-month = All { $count ->
         [one] { $count } wish so far was

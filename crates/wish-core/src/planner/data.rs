@@ -11,12 +11,13 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use chrono::Weekday;
+use chrono::{DateTime, Datelike as _, TimeDelta, Utc, Weekday};
 use serde::Deserialize;
 
 use crate::data::DataSource;
 use crate::error::{Error, IoAction, Result};
 use crate::i18n::{self, Text};
+use crate::model::Server;
 
 use super::custom::{PLACEHOLDER_IDS, Role, Roles};
 
@@ -71,6 +72,20 @@ impl Material {
     pub fn is_placeholder(&self) -> bool {
         self.id >= PLACEHOLDER_IDS
     }
+
+    /// Whether its domain gives it on `day` (every domain does on Sunday).
+    /// Never for a material no domain gives.
+    pub fn farmable_on(&self, day: Weekday) -> bool {
+        self.days.contains(&day)
+    }
+}
+
+/// The game's day on `server` at `now`: it turns at 04:00 there, when the
+/// domains change. On the banner data's clock (UTC+8) for an account of no
+/// known server.
+pub fn game_day(now: DateTime<Utc>, server: Option<Server>) -> Weekday {
+    let offset = server.map_or(8, Server::utc_offset_hours);
+    (now.naive_utc() + TimeDelta::hours(i64::from(offset - 4))).weekday()
 }
 
 /// A character the planner can plan, with its ascension and talent costs.

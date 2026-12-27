@@ -11,21 +11,23 @@ mod battle_pass;
 mod custom;
 mod data;
 mod inventory;
+mod kinds;
 mod plan;
 mod resin;
 
 use std::collections::BTreeMap;
 
-pub use allocate::{Allocation, EntryShare};
+pub use allocate::{Allocation, Crafting, EntryShare};
 pub use battle_pass::{
     BATTLE_PASS_LEVELS, BattlePass, BattlePassData, BattlePassRewards, BattlePassShare,
     BattlePassSource, BoxKind, BoxPicks, BoxSizes, RewardPlan,
 };
 pub use custom::{CustomMaterials, Role};
 pub use data::{
-    Character, Cost, MAX_LEVEL, Material, MaterialId, PLANNER_FILE, PlannerData, Weapon,
+    Character, Cost, MAX_LEVEL, Material, MaterialId, PLANNER_FILE, PlannerData, Weapon, game_day,
 };
 pub use inventory::Inventory;
+pub use kinds::{MaterialKind, MaterialKinds};
 pub use plan::{CustomCost, CustomItem, PlanEntry, PlanTarget, PlanTotals};
 pub use resin::{
     MAX_WORLD_LEVEL, RESIN_PER_DAY, ResinEstimate, ResinOptions, ResinSource, SourceRuns,

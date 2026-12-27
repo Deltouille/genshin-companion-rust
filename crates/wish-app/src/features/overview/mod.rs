@@ -18,9 +18,10 @@ use herogpui::theme::ActiveTheme as _;
 use wish_core::archive::ArchiveData;
 use wish_core::collection::Collection;
 use wish_core::data::GameData;
+use wish_core::model::Pool;
 use wish_core::planner::{PlannerData, ResinOptions};
 use wish_ui::StyledExt as _;
-use wish_ui::{PageFrame, Segmented, card, card_title};
+use wish_ui::{PageFrame, Segmented, card, card_title, format};
 
 use crate::app::images::Images;
 use crate::app::library::AccountSummary;
@@ -32,6 +33,11 @@ pub(crate) type NavigateHandler = Rc<dyn Fn(Page, &mut Window, &mut App)>;
 
 /// Called with the key of the weapon whose archive page to open.
 pub(crate) type OpenWeaponHandler = Rc<dyn Fn(&str, &mut Window, &mut App)>;
+
+/// Called with the banner type whose history to open on its figures tab.
+pub(crate) type PoolHandler = Rc<dyn Fn(Pool, &mut Window, &mut App)>;
+
+pub(crate) use wishes::{MonthlyPeriod, PeriodHandler, open_all_fives};
 
 /// The overview of the selected account.
 ///
@@ -56,8 +62,13 @@ pub struct Overview {
     pub images: Arc<Images>,
     pub manual_counting: bool,
     pub busy: bool,
+    /// How far back the chart of wishes per month goes (the shell keeps it
+    /// while the app runs).
+    pub period: MonthlyPeriod,
     pub on_navigate: NavigateHandler,
     pub on_open_weapon: OpenWeaponHandler,
+    pub on_period: PeriodHandler,
+    pub on_details: PoolHandler,
 }
 
 impl RenderOnce for Overview {
@@ -70,10 +81,14 @@ impl RenderOnce for Overview {
         let body = match self.tab {
             OverviewTab::Wishes => match with_wishes {
                 Some(summary) => wishes::wishes_tab(
-                    summary,
-                    self.data.as_deref(),
-                    &self.images,
-                    &self.on_navigate,
+                    wishes::WishesTab {
+                        summary,
+                        data: self.data.as_deref(),
+                        images: &self.images,
+                        period: self.period,
+                        on_period: &self.on_period,
+                        on_details: &self.on_details,
+                    },
                     window,
                     cx,
                 ),
@@ -126,8 +141,25 @@ impl RenderOnce for Overview {
             None => t!("overview-title").into(),
         };
         let frame = PageFrame::new(title, body).toolbar(div().h_flex().child(tabs));
-        let frame = match account.and_then(|account| account.uid.as_ref()) {
-            Some(uid) => frame.subtitle(t!("overview-uid", uid = uid.as_str())),
+        // The UID, and when the wishes were last imported: how fresh the
+        // figures are.
+        let uid = account.and_then(|account| account.uid.as_ref());
+        let imported = self
+            .summary
+            .as_ref()
+            .and_then(|summary| summary.last_import.as_deref())
+            .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
+            .map(|at| format::date(&at.naive_local()));
+        let subtitle = match (uid, imported) {
+            (Some(uid), Some(date)) => {
+                Some(t!("overview-uid-imported", uid = uid.as_str(), date = date))
+            }
+            (Some(uid), None) => Some(t!("overview-uid", uid = uid.as_str())),
+            (None, Some(date)) => Some(t!("overview-imported", date = date)),
+            (None, None) => None,
+        };
+        let frame = match subtitle {
+            Some(subtitle) => frame.subtitle(subtitle),
             None => frame,
         };
         // Without wishes, the tab's own buttons say how to import them.

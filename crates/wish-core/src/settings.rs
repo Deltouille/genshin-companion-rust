@@ -34,6 +34,10 @@ pub struct Settings {
     /// How the planner estimates the resin farming takes.
     #[serde(default, skip_serializing_if = "ResinOptions::is_default")]
     pub resin: ResinOptions,
+    /// The planner shares the bag out without crafting a tier short from the
+    /// tiers below (it does by default).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_crafting: bool,
     /// The interface's language, `None` to follow the system's. One this
     /// version doesn't know (a newer one wrote it) reads as `None`.
     #[serde(
@@ -160,6 +164,7 @@ mod tests {
                 world_level: 9,
                 ..ResinOptions::default()
             },
+            no_crafting: true,
             language: Some(Language::French),
             hoyolab: HoyolabLink {
                 uids: vec!["712345678".to_owned()],

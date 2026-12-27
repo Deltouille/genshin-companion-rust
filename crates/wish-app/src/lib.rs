@@ -116,6 +116,7 @@ use gpui::{
 
 pub use app::{AppAssets, ImageDownloads, Library, Services, Session};
 pub use features::settings::SettingsTab;
+pub use features::wishes::history::HistoryTab;
 pub use shell::{
     ArchivePage, ChroniclePage, Feature, ImportFile, ImportFromGame, ImportGood, OverviewTab, Page,
     Quit, Shell, SyncFromHoyolab, ToggleSidebar, WishPage,

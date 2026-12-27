@@ -5,6 +5,7 @@ use gpui::{App, Context};
 use wish_core::model::{AccountId, Pool};
 
 use super::{ArchivePage, Feature, OverviewTab, Page, Shell, WishPage};
+use crate::features::wishes::history::HistoryTab;
 
 impl Shell {
     /// Leaves a history page the account shown has no wishes for, and
@@ -85,10 +86,11 @@ impl Shell {
             .update(cx, |weapons, cx| weapons.show_weapon(key, cx));
     }
 
-    /// On a history page, shows the banner view (`true`) or the wish list.
-    pub fn show_banners(&mut self, banners: bool, cx: &mut Context<Self>) {
+    /// On a history page, shows tab `tab`: the wish list, the figures, the
+    /// banners.
+    pub fn show_history_tab(&mut self, tab: HistoryTab, cx: &mut Context<Self>) {
         self.history
-            .update(cx, |history, cx| history.show_banners(banners, cx));
+            .update(cx, |history, cx| history.show_tab(tab, cx));
     }
 
     pub(super) fn pools(&self, cx: &App) -> Vec<Pool> {

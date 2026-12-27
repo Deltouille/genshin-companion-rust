@@ -144,6 +144,17 @@ impl Pool {
         }
     }
 
+    /// The wish from which the odds of a 5★ climb ("soft pity"), as players
+    /// measured it over millions of wishes: HoYoverse says only that they
+    /// rise. The Beginners' Wish ends long before.
+    pub fn soft_pity_five(self) -> Option<u32> {
+        match self {
+            Pool::Beginners => None,
+            Pool::WeaponEvent => Some(63),
+            Pool::Standard | Pool::CharacterEvent | Pool::Chronicled => Some(74),
+        }
+    }
+
     /// Wishes after which a 4★ or better is guaranteed.
     pub fn hard_pity_four(self) -> u32 {
         10
@@ -161,7 +172,8 @@ impl Pool {
     }
 
     /// Its name where it is listed under "Wishes" (the sidebar): "Character
-    /// Event", or in French just "Personnage".
+    /// Event"; never the name of another page there ("Characters" is the
+    /// archive's, "Chronicle" a feature's).
     pub fn short_name(self) -> String {
         match self {
             Pool::Beginners => t!("pool-short-beginners"),
@@ -537,6 +549,15 @@ mod tests {
             assert_eq!(gacha_type.as_str().parse::<GachaType>(), Ok(*gacha_type));
         }
         assert!("character".parse::<ItemType>().is_err());
+    }
+
+    #[test]
+    fn soft_pity_comes_before_hard_pity() {
+        for pool in Pool::ALL {
+            if let Some(soft) = pool.soft_pity_five() {
+                assert!(soft < pool.hard_pity_five(), "{pool:?}");
+            }
+        }
     }
 
     #[test]

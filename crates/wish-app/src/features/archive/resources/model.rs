@@ -1,97 +1,14 @@
 //! The Resources page as plain data: every material of the game data
 //! (placeholders apart) in its section, sorted as the game's bag sorts them,
 //! with how many the account has; a search and "Owned only" filter them.
-//! Pure functions, tested without GPUI.
-//!
-//! The game files boss and weekly boss materials as one kind, and common and
-//! elite enemy drops as another: the costs that use them tell them apart, as
-//! the planner's roles do ([`PlannerData::families`]).
+//! Pure functions, tested without GPUI. A material's section is its kind
+//! (`MaterialKind`, told by `wish-core`).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
-use wish_core::planner::{CustomItem, Inventory, Material, MaterialId, PlannerData, Role};
-
-/// The page's sections, in the order it shows them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(super) enum Kind {
-    /// Mora, the EXP books and the enhancement ores.
-    MoraAndExp,
-    Gems,
-    BossMaterials,
-    WeeklyMaterials,
-    /// The talent books, and the Crown of Insight.
-    TalentBooks,
-    WeaponMaterials,
-    CommonDrops,
-    EliteDrops,
-    /// Each region's apart.
-    LocalSpecialties,
-    /// A kind the app doesn't know yet.
-    Other,
-}
-
-impl Kind {
-    fn title(self) -> String {
-        match self {
-            Kind::MoraAndExp => t!("resources-mora-exp"),
-            Kind::Gems => t!("resources-gems"),
-            Kind::BossMaterials => t!("resources-boss"),
-            Kind::WeeklyMaterials => t!("resources-weekly"),
-            Kind::TalentBooks => t!("resources-talent"),
-            Kind::WeaponMaterials => t!("resources-weapon"),
-            Kind::CommonDrops => t!("resources-common-drops"),
-            Kind::EliteDrops => t!("resources-elite-drops"),
-            Kind::LocalSpecialties => t!("resources-local-specialties"),
-            Kind::Other => t!("resources-other"),
-        }
-    }
-}
-
-/// The materials the costs use as elite drops, weekly boss and boss
-/// materials.
-struct Uses {
-    elite: HashSet<MaterialId>,
-    weekly: HashSet<MaterialId>,
-    boss: HashSet<MaterialId>,
-}
-
-impl Uses {
-    fn new(planner: &PlannerData) -> Self {
-        let of = |role| planner.families(role).iter().flatten().copied().collect();
-        Self {
-            elite: of(Role::EliteDrop),
-            weekly: of(Role::WeeklyMaterial),
-            boss: of(Role::BossMaterial),
-        }
-    }
-}
-
-/// The section of `material`.
-fn kind_of(material: &Material, uses: &Uses) -> Kind {
-    let id = material.id;
-    if uses.elite.contains(&id) {
-        return Kind::EliteDrops;
-    }
-    if uses.weekly.contains(&id) {
-        return Kind::WeeklyMaterials;
-    }
-    if uses.boss.contains(&id) {
-        return Kind::BossMaterials;
-    }
-    match material.kind.as_str() {
-        "Common Currency" | "Character EXP Material" | "Weapon Enhancement Material" => {
-            Kind::MoraAndExp
-        }
-        "Character Ascension Material" => Kind::Gems,
-        // One no cost uses yet: a boss's, most likely.
-        "Character Level-Up Material" => Kind::BossMaterials,
-        "Character Talent Material" => Kind::TalentBooks,
-        "Weapon Ascension Material" => Kind::WeaponMaterials,
-        "Character and Weapon Enhancement Material" => Kind::CommonDrops,
-        kind if kind.starts_with("Local Specialty") => Kind::LocalSpecialties,
-        _ => Kind::Other,
-    }
-}
+use wish_core::planner::{
+    CustomItem, Inventory, Material, MaterialId, MaterialKind as Kind, MaterialKinds, PlannerData,
+};
 
 /// A local specialty's region: "Local Specialty (Liyue)" is Liyue's.
 fn region(kind: &str) -> Option<&str> {
@@ -148,7 +65,7 @@ pub(super) fn resources(
     query: &str,
     owned_only: bool,
 ) -> Resources {
-    let uses = Uses::new(planner);
+    let kinds = MaterialKinds::new(planner);
     let query = query.trim().to_lowercase();
     let materials: Vec<&Material> = (planner.materials().iter())
         .filter(|m| !m.is_placeholder())
@@ -164,7 +81,7 @@ pub(super) fn resources(
         if !matches || (owned_only && count == 0) {
             continue;
         }
-        let kind = kind_of(material, &uses);
+        let kind = kinds.of(material);
         let title = match kind {
             Kind::LocalSpecialties => region(&material.kind).map(str::to_owned),
             _ => None,
@@ -196,7 +113,7 @@ pub(super) fn resources(
         sections: (sections.into_iter())
             .map(|(kind, groups)| Section {
                 kind,
-                title: kind.title(),
+                title: wish_ui::format::material_kind(kind),
                 count: groups.iter().map(|g| g.tiles.len()).sum(),
                 groups,
             })

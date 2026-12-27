@@ -134,12 +134,17 @@ pub(super) fn merge_extras(
             [account.0],
             |row| row.get(0),
         )?;
-        for target in &extras.plan {
+        for (at, target) in extras.plan.iter().enumerate() {
             let key = PlanKey::of(target);
             if planned.contains(&key) {
                 continue;
             }
-            insert_entry(tx, account, position, now, target)?;
+            let id = insert_entry(tx, account, position, now, target)?;
+            // An entry added paused stays so; one already planned keeps its own
+            // state.
+            if extras.paused_plan.contains(&at) {
+                tx.execute("UPDATE plan_entries SET paused = 1 WHERE id = ?1", [id])?;
+            }
             planned.push(key);
             position += 1;
             report.plan_added += 1;

@@ -50,6 +50,15 @@ impl Shell {
         });
     }
 
+    /// Shows the planner folded (`compact`) or not, and with what the bag
+    /// covers left out (`missing_only`) or not (the screenshot tool uses it).
+    pub fn show_planner_view(&mut self, compact: bool, missing_only: bool, cx: &mut Context<Self>) {
+        self.navigate(Page::Planner, cx);
+        self.planner.update(cx, |planner, cx| {
+            planner.set_view(compact, missing_only, cx)
+        });
+    }
+
     /// Opens the planner's "Add a character" (or, with `weapons`, "Add a
     /// weapon") dialog (the screenshot tool uses it).
     pub fn open_planner_add(&mut self, weapons: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -79,6 +88,17 @@ impl Shell {
         self.planner.update(cx, |planner, cx| {
             planner.open_inventory_of(id, false, window, cx)
         });
+    }
+
+    /// Lists every 5★ of the selected account, as the overview's "See all"
+    /// does (the screenshot tool uses it).
+    pub fn show_all_fives(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(summary) = self.session.read(cx).summary(cx).cloned() else {
+            return;
+        };
+        let library = self.library.read(cx);
+        let (data, images) = (library.data().cloned(), library.images(cx).clone());
+        crate::features::overview::open_all_fives(&summary, data.as_deref(), &images, window, cx);
     }
 
     /// Shows tab `tab` of the settings (the screenshot tool uses it).

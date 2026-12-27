@@ -59,6 +59,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("schema/009_battle_pass_picks.sql"),
     include_str!("schema/010_chronicle.sql"),
     include_str!("schema/011_account_profiles.sql"),
+    include_str!("schema/012_plan_paused.sql"),
 ];
 
 /// The schema version this app writes: how many migrations it has.

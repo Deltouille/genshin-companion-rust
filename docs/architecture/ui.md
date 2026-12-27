@@ -44,6 +44,26 @@ several alternatives were turned down.
   Material 3 after the user's blog.
 - **No icons** in page and section titles (2026-11-13). The sidebar's nested pages have **no icon and no ornament**
   (2026-11-17).
+- **The overview's Wishes tab** (the user's choices on 2026-12-27, from redesign briefs other AIs wrote for them):
+  compact banner type cards, 5★ pity out of the hard pity on a gauge marking soft pity, the type's table and every
+  5★ moved to its history (now its Statistics tab); a row of the latest 5★; the last import's date by the UID; 6 months / 1
+  year / All on the monthly chart; the wish pages named so as not to repeat the archive's ("Événement de
+  personnage", not "Personnage"). The key figures stay Wishes, 5★, 4★, 50/50. Set aside from the briefs, and why: a
+  dark palette of theirs (the dark theme is an open choice), icons on the figures (see above), a pity histogram (bars),
+  a "luck score" (a made-up measure), Epitomized Path points (the history doesn't say which weapon was charted).
+- **A banner type's history** (the user's choices the same day, from a second brief, then their ask to give the
+  figures a tab of their own: Wishes, Statistics, Banners): the type at a glance under
+  the title (wishes, 5★ and 4★ pity, the next 5★'s odds), the 5★ history filtered by outcome and ordered, with its
+  lowest and highest pity and 50/50 runs, on thin bars marked at soft pity; banner cards that lead with their
+  wishes and 5★ and list three 5★ (the rest in a dialog), "Open now" on the banner open today; the cards of one major
+  version or all, in three orders. Set aside: cropping the art to its character (where the character stands varies
+  from banner to banner) and moving the art's own text (the game's; the card's title is under the art, not on it).
+- **The ascension planner** (the user's choices the same day, from a third brief): "Still needed" by kind, "Missing
+  only", a compact view of the cards, quick goals by the sliders, paused entries, crafting from lower tiers as a
+  switch, a domain's days (and a dot when open today), the weapons' type and rarity filters. Set aside: "Apply to
+  the inventory" for the Battle Pass (its rewards still to come aren't in the bag; "Count in Still needed" counts
+  them without writing them), Fragile Resin in the days (the resin a day is the player's to set), the weekly bosses'
+  3 a week (no reliable averages to embed), groups of plans (a feature of its own).
 - **Item cards** (characters, weapons, materials, wished items): the picture on its rarity tile (`stars_tile`:
   dark top left to light bottom right, the same in both themes), over a strip of `Palette::raised` with the name or
   count (`tile_label`). The archive's three lists share one card (`item_card`, the user's ask on 2026-11-17).
@@ -144,14 +164,17 @@ changes `wish-ui` only. What `wish-ui` has no stand-in for, the app takes from H
 | a dialog the player types in | `form_dialog(dialog)`: a click outside doesn't close it | a dialog that loses a form on a stray click |
 | asking before removing or replacing data | `confirm_destructive(…)`: Enter keeps the data | an action in `on_ok` (Enter would run it) |
 | the window | a `Root` (`open_window`, or `Root::new` with `.on_window_action` for the menus' commands): the page, the base text style, the dialogs | a window without `Root`, where dialogs can't open |
-| a page's frame | `PageFrame` (`.max_width` centres it in a column) | |
+| a page's frame | `PageFrame` (`.max_width` centres it in a column, `.summary` a row of figures under the title) | |
 | a surface and its title | `card`, `card_title` | a border: the card's edge is `theme::surface_shadow` |
 | a surface inside a card or a dialog | the grey fill (`colors.default.color`) and `theme::inner_radius` | `theme::surface_radius`, as round as what holds it |
 | an account's mark | `avatar(name, picture, size, cx)`: the player's profile picture in a circle, else the initial on the accent, a person for a name that starts with no letter (an account named after its UID) | |
 | a sidebar entry, a feature's group | `NavItem` (`nested` for a feature's pages, `.rail(true)` in the folded sidebar), `NavGroup` | |
-| a material and its count | `MaterialTile` (`.done`, `bare`, `.crafted(n)`) | |
+| a material and its count | `MaterialTile` (`.done`, `bare`, `.crafted(n)`, `.open_today` for a domain open today) | |
 | an item's icon on its tile | `item_tile` | |
 | figures | `stat`, `stat_tile`, `big_number`, `stat_label` | |
+| where pity stands | `pity_gauge`: a bar out of the hard pity in a rarity's colour, a mark and its number at soft pity, explained on hover (HeroGPUI's `Meter` fills only in the theme's roles) | a progress bar |
+| pity on a line among many | `pity_bar`: the same, 4 px, the mark without its number | |
+| wished items in a dialog | `open_pull_list` with `PullLine`s: picture, name and detail, pity, outcome, date | |
 | a panel of options over the page (the archive's filters, the Battle Pass) | `Drawer` with a `DrawerState`: slides in from the right, Escape, the cross or the veil close it; no motion when the system asks for less | |
 | a share of a whole (rarities, constellations) | `Donut` with `DonutSlice`s: the ring, the total in its hole, each slice's count and share beside it | a bar chart |
 | labels | `badge`, `outcome_badge` | |

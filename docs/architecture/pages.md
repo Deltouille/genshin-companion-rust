@@ -50,13 +50,16 @@ the Overview. The Overview's entry reopens the tab shown last.
 
 ### Pages don't know each other
 
-A page asks the shell instead of switching itself: the Overview gets an `on_navigate` callback, Archive →
+A page asks the shell instead of switching itself: the Overview gets an `on_navigate` callback (and `on_details`,
+which opens a banner type's history on its Statistics tab, and `on_period` for its chart, whose period the shell keeps),
+Archive →
 Resources an `EditMaterial` callback that opens the planner's inventory dialog over it, its counts alone without the
 plan's rows, through `Shell::edit_material` (the planner's own button, `Shell::open_inventory`, goes to the planner
 and shows the plan too). A page that needs another page's dialog goes through the shell the same way.
 
 The screenshot tool and the headless tests drive the window with the same `Shell::open_…` methods
-(`open_custom_entry`, `open_planner_add`, `open_hoyolab_preview`, `open_good_preview`, `open_account`…), so each
+(`open_custom_entry`, `open_planner_add`, `open_hoyolab_preview`, `open_good_preview`, `open_account`,
+`show_all_fives`…), so each
 dialog can be shot without clicks.
 
 ## The shape of a page
@@ -92,7 +95,7 @@ graph LR
 
 | Folder | Pages | The files |
 | --- | --- | --- |
-| `crates/wish-app/src/features/overview` | the app's home: the account in figures, a tab each | `mod.rs` (frame, empty states, grids), `wishes/` (totals, a card per banner type, the monthly chart, pity), `characters.rs` (totals, the characters out and owned by version, donuts of constellations, levels and talents, what raising them cost, by element, weapon and region), `weapons.rs` |
+| `crates/wish-app/src/features/overview` | the app's home: the account in figures, a tab each | `mod.rs` (frame, empty states, grids), `wishes/` (totals, a compact card per banner type, the latest 5★, the monthly chart and its period, pity), `characters.rs` (totals, the characters out and owned by version, donuts of constellations, levels and talents, what raising them cost, by element, weapon and region), `weapons.rs` |
 | `crates/wish-app/src/features/wishes` | the wish history of each banner type | `history/` (`mod.rs` the view, `model.rs` rows and cells, `table.rs`, `charts.rs`, `banners.rs`, `manual_counting.rs`), `import/` (`ImportFlow`, the game import dialog) |
 | `crates/wish-app/src/features/archive` | Characters, Weapons, Resources | `characters/`, `weapons/`, `resources/` (each a view, a model, a list, a page), `filters.rs` (the filter bar and its drawer), `shared.rs` (the list card, the hero banner, stats), `card_rows.rs` (the cards in rows, only those near the window built) |
 | `crates/wish-app/src/features/planner` | the ascension planner | `mod.rs` (the view), `controls.rs` (sliders), `model.rs`, `sections/` (`still_needed`, `card`, `materials`, `drag`), dialogs: `add.rs`, `custom.rs`, `inventory.rs`, `resin.rs` |

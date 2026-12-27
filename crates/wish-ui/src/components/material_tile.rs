@@ -26,6 +26,7 @@ pub struct MaterialTile {
     label: Option<SharedString>,
     done: bool,
     crafted: u64,
+    open_today: bool,
 }
 
 impl MaterialTile {
@@ -36,6 +37,7 @@ impl MaterialTile {
             label: Some(label.into()),
             done: false,
             crafted: 0,
+            open_today: false,
         }
     }
 
@@ -47,6 +49,7 @@ impl MaterialTile {
             label: None,
             done: false,
             crafted: 0,
+            open_today: false,
         }
     }
 
@@ -60,6 +63,13 @@ impl MaterialTile {
     /// How many are crafted from the tiers below; none shows no badge.
     pub fn crafted(mut self, count: u64) -> Self {
         self.crafted = count;
+        self
+    }
+
+    /// Its domain is open today: a green dot in the picture's top right
+    /// corner (the tooltip says it in words).
+    pub fn open_today(mut self, open: bool) -> Self {
+        self.open_today = open;
         self
     }
 }
@@ -131,6 +141,22 @@ impl RenderOnce for MaterialTile {
                 .child(Icon::new(IconName::FlaskConical).size(px(11.)))
                 .child(format::compact(self.crafted))
         });
-        div().relative().flex_shrink_0().child(tile).children(badge)
+        let open = self.open_today.then(|| {
+            div()
+                .absolute()
+                .top(px(3.))
+                .right(px(3.))
+                .size(px(9.))
+                .rounded_full()
+                .border_1()
+                .border_color(strip)
+                .bg(cx.theme().colors.success.color)
+        });
+        div()
+            .relative()
+            .flex_shrink_0()
+            .child(tile)
+            .children(badge)
+            .children(open)
     }
 }

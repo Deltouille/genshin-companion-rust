@@ -41,7 +41,7 @@ use gpui::{
     ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
 use herogpui::theme::ActiveTheme as _;
-use wish_core::planner::{CustomItem, MaterialId, PlanTarget, Role, exp_series};
+use wish_core::planner::{Crafting, CustomItem, MaterialId, PlanTarget, Role, exp_series};
 use wish_ui::IconName;
 use wish_ui::ScrollExt as _;
 use wish_ui::StyledExt as _;
@@ -69,6 +69,10 @@ pub struct PlannerView {
     model: Rc<PlannerModel>,
     /// The Battle Pass drawer.
     pass: battle_pass::PassControls,
+    /// "Missing only": the materials the bag covers left out.
+    missing_only: bool,
+    /// The cards folded to their goal on a line.
+    compact: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -97,6 +101,8 @@ impl PlannerView {
             dragging: None,
             model: Rc::default(),
             pass,
+            missing_only: false,
+            compact: false,
             _subscriptions: subscriptions,
         };
         view.sync_controls(window, cx);
@@ -222,6 +228,77 @@ impl PlannerView {
         }
     }
 
+    /// Folds the cards (`compact`) or not, and leaves out what the bag
+    /// covers (`missing_only`) or not.
+    pub(crate) fn set_view(&mut self, compact: bool, missing_only: bool, cx: &mut Context<Self>) {
+        self.compact = compact;
+        self.missing_only = missing_only;
+        cx.notify();
+    }
+
+    /// Pauses entry `id`, or resumes it: shown at once, saved behind.
+    fn set_paused(&mut self, id: i64, paused: bool, cx: &mut Context<Self>) {
+        let account = self.account(cx);
+        let task = self.library.update(cx, |library, cx| {
+            library.set_plan_entry_paused(account, id, paused, cx)
+        });
+        report_plan(task, cx);
+        self.rebuild(cx);
+        cx.notify();
+    }
+
+    /// Whether the plan crafts a tier short from the tiers below (a setting).
+    fn set_crafting(&mut self, crafting: bool, cx: &mut Context<Self>) {
+        let preferences = self.library.read(cx).preferences().clone();
+        let task = preferences.update(cx, |preferences, cx| preferences.set_crafting(crafting, cx));
+        crate::app::notices::report(task, t!("planner-crafting-not-saved"), cx);
+        self.rebuild(cx);
+        cx.notify();
+    }
+
+    /// Sets entry `id`'s goal to a quick one: its level to `Level` (its start
+    /// brought down to it when above), or its three talents to `Talents`;
+    /// then saves it, as releasing a slider does.
+    fn apply_preset(
+        &mut self,
+        id: i64,
+        preset: sections::Preset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(controls) = self.controls.get(&id) else {
+            return;
+        };
+        let range = |state: &Entity<wish_ui::SliderState>, cx: &App| match state.read(cx).value() {
+            wish_ui::SliderValue::Range(from, to) => (from, to),
+            wish_ui::SliderValue::Single(to) => (to, to),
+        };
+        match preset {
+            sections::Preset::Level(level) => {
+                let Some(at) = controls.steps.iter().position(|step| *step == level) else {
+                    return;
+                };
+                let to = at as f32;
+                let (from, _) = range(&controls.level, cx);
+                controls.level.update(cx, |slider, cx| {
+                    slider.set_value((from.min(to), to), window, cx)
+                });
+            }
+            sections::Preset::Talents(level) => {
+                let to = f32::from(level);
+                for talent in &controls.talents {
+                    let (from, _) = range(talent, cx);
+                    talent.update(cx, |slider, cx| {
+                        slider.set_value((from.min(to), to), window, cx)
+                    });
+                }
+            }
+        }
+        self.save(id, cx);
+        self.rebuild(cx);
+        cx.notify();
+    }
+
     /// Opens the confirmation to remove an entry.
     fn confirm_remove(
         &mut self,
@@ -259,11 +336,24 @@ impl PlannerView {
             pass.plan,
         );
         let library = self.library.read(cx);
+        let settings = library.settings(cx);
+        // The domains open today, on the account's server's clock.
+        let server = (self.session.read(cx).summary(cx)).and_then(|summary| summary.account.server);
+        let counting = model::Counting {
+            resin: &settings.resin,
+            crafting: if settings.no_crafting {
+                Crafting::Off
+            } else {
+                Crafting::On
+            },
+            paused: library.paused(account),
+            day: wish_core::planner::game_day(chrono::Utc::now(), server),
+        };
         let model = PlannerModel::build(
             &plan,
             library.inventory(account),
             library.planner(),
-            &library.settings(cx).resin,
+            &counting,
             Some(model::PassInput {
                 rewards: &rewards,
                 picks: pass.picks,
@@ -284,7 +374,8 @@ impl PlannerView {
     fn actions(&self, cx: &Context<Self>) -> Actions {
         let view = cx.entity().downgrade();
         let (open, edit, remove) = (view.clone(), view.clone(), view.clone());
-        let (drag, drop, resin) = (view.clone(), view.clone(), view);
+        let (drag, drop, resin) = (view.clone(), view.clone(), view.clone());
+        let (pause, preset, missing, crafting) = (view.clone(), view.clone(), view.clone(), view);
         Actions {
             open_material: Rc::new(move |item, window, cx| {
                 open.update(cx, |view, cx| {
@@ -317,6 +408,29 @@ impl PlannerView {
                     .update(cx, |view, cx| view.open_resin_options(window, cx))
                     .ok();
             }),
+            pause: Rc::new(move |id, paused, _, cx| {
+                pause
+                    .update(cx, |view, cx| view.set_paused(id, paused, cx))
+                    .ok();
+            }),
+            preset: Rc::new(move |id, to, window, cx| {
+                preset
+                    .update(cx, |view, cx| view.apply_preset(id, to, window, cx))
+                    .ok();
+            }),
+            missing_only: Rc::new(move |on, _, cx| {
+                missing
+                    .update(cx, |view, cx| {
+                        view.missing_only = on;
+                        cx.notify();
+                    })
+                    .ok();
+            }),
+            crafting: Rc::new(move |on, _, cx| {
+                crafting
+                    .update(cx, |view, cx| view.set_crafting(on, cx))
+                    .ok();
+            }),
         }
     }
 }
@@ -339,6 +453,9 @@ impl Render for PlannerView {
             images: library.images(cx).clone(),
             resin: library.settings(cx).resin.clone(),
             card_width: (content - gaps) / f32::from(columns),
+            missing_only: self.missing_only,
+            compact: self.compact,
+            crafting: !library.settings(cx).no_crafting,
         };
         let actions = self.actions(cx);
         let model = self.model.clone();
@@ -446,6 +563,17 @@ impl Render for PlannerView {
                     .icon(IconName::Ticket)
                     .label(t!("planner-pass-open"))
                     .on_click(cx.listener(|this, _, window, cx| this.open_pass(window, cx))),
+            )
+            // The cards folded to their goal, for a long plan.
+            .child(div().flex_1())
+            .child(
+                wish_ui::Switch::new("compact")
+                    .checked(self.compact)
+                    .label(t!("planner-compact"))
+                    .on_change(cx.listener(|this, on: &bool, _, cx| {
+                        this.compact = *on;
+                        cx.notify();
+                    })),
             );
         let drawer = self.pass_drawer(cx);
         div()

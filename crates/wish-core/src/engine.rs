@@ -7,7 +7,7 @@
 
 use std::ops::Range;
 
-use chrono::{NaiveDateTime, TimeDelta};
+use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 
 use crate::data::{Banner, GameData};
 use crate::model::{ItemType, ManualCounters, Pool, Rarity, Server, Wish};
@@ -359,9 +359,12 @@ impl Window {
     /// Times flagged `timezone_dependent` are one global instant (written in
     /// UTC+8); the others are the same wall-clock time on every server.
     fn of(banner: &Banner, server: Server) -> Self {
-        let shift = TimeDelta::hours(i64::from(
-            BANNER_DATA_UTC_OFFSET - server.utc_offset_hours(),
-        ));
+        Self::at_offset(banner, server.utc_offset_hours())
+    }
+
+    /// The same, on a clock `offset` hours from UTC.
+    fn at_offset(banner: &Banner, offset: i32) -> Self {
+        let shift = TimeDelta::hours(i64::from(BANNER_DATA_UTC_OFFSET - offset));
         let local =
             |time: NaiveDateTime, dependent: bool| if dependent { time - shift } else { time };
         Self {
@@ -375,6 +378,14 @@ impl Window {
     fn contains(self, time: NaiveDateTime) -> bool {
         self.start <= time && time < self.end
     }
+}
+
+/// Whether `banner` is open at `now`, on the clock of `server` (or of the
+/// banner data, UTC+8, for an account whose server isn't known).
+pub fn banner_open(banner: &Banner, server: Option<Server>, now: DateTime<Utc>) -> bool {
+    let offset = server.map_or(BANNER_DATA_UTC_OFFSET, Server::utc_offset_hours);
+    Window::at_offset(banner, offset)
+        .contains(now.naive_utc() + TimeDelta::hours(i64::from(offset)))
 }
 
 fn banner_ranges(pulls: &[Pull]) -> Vec<BannerPulls> {
@@ -629,6 +640,38 @@ mod tests {
         assert!(pool.pulls[0].rate_up.unwrap().featured);
         assert_eq!(pool.pulls[1].rate_up, None);
         assert_eq!(pool.unknown_items, 1);
+    }
+
+    #[test]
+    fn a_banner_is_open_between_its_start_and_end_on_the_account_s_clock() {
+        // Opening with a version, one instant everywhere (10:00 UTC); closing
+        // at 14:59:59 on each server's own clock.
+        let banner = Banner {
+            name: "Test".to_owned(),
+            image: 1,
+            short_name: String::new(),
+            start: "2024-06-25 18:00:00".parse().unwrap(),
+            end: "2024-07-16 14:59:59".parse().unwrap(),
+            color: String::new(),
+            timezone_dependent: true,
+            timezone_dependent_end: false,
+            featured: Vec::new(),
+            featured_rare: Vec::new(),
+            version: None,
+        };
+        let at = |time: &str| {
+            NaiveDateTime::parse_from_str(time, "%Y-%m-%d %H:%M:%S")
+                .unwrap()
+                .and_utc()
+        };
+        let europe = Some(Server::Europe);
+        assert!(!banner_open(&banner, europe, at("2024-06-25 09:30:00")));
+        assert!(banner_open(&banner, europe, at("2024-06-25 10:30:00")));
+        assert!(banner_open(&banner, europe, at("2024-07-16 13:30:00")));
+        assert!(!banner_open(&banner, europe, at("2024-07-16 14:30:00")));
+        // Without a server, the banner data's clock: it closes at 06:59:59 UTC.
+        assert!(banner_open(&banner, None, at("2024-07-16 06:30:00")));
+        assert!(!banner_open(&banner, None, at("2024-07-16 07:30:00")));
     }
 
     #[test]

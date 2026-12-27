@@ -17,6 +17,8 @@ use herogpui::theme::ActiveTheme as _;
 pub struct PageFrame {
     title: SharedString,
     subtitle: Option<SharedString>,
+    /// Figures under the title, in place of a subtitle or after it.
+    summary: Option<AnyElement>,
     actions: Vec<AnyElement>,
     toolbar: Option<AnyElement>,
     body: AnyElement,
@@ -31,6 +33,7 @@ impl PageFrame {
         Self {
             title: title.into(),
             subtitle: None,
+            summary: None,
             actions: Vec::new(),
             toolbar: None,
             body: body.into_any_element(),
@@ -41,6 +44,13 @@ impl PageFrame {
 
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
+        self
+    }
+
+    /// A row of figures under the title (a banner type's wishes and pity):
+    /// what a subtitle would say, laid out to read at a glance.
+    pub fn summary(mut self, summary: impl IntoElement) -> Self {
+        self.summary = Some(summary.into_any_element());
         self
     }
 
@@ -105,7 +115,8 @@ impl RenderOnce for PageFrame {
                                             .text_color(theme.colors.muted)
                                             .child(subtitle),
                                     )
-                                }),
+                                })
+                                .children(self.summary),
                         )
                         .children(self.actions),
                 )

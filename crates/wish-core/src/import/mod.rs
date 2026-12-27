@@ -193,6 +193,9 @@ pub struct AccountExtras {
     pub weapons: Vec<OwnedWeapon>,
     /// In the plan's order.
     pub plan: Vec<PlanTarget>,
+    /// The places in `plan` of the entries the player paused (since
+    /// version 4).
+    pub paused_plan: std::collections::BTreeSet<usize>,
     pub inventory: Inventory,
     /// The chronicle's periods (since version 3).
     pub records: Vec<Record>,

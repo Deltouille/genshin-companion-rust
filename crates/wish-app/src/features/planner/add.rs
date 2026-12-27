@@ -2,10 +2,13 @@
 //! dialog of cards, as the archive draws them (the picture on its rarity
 //! tile over its name strip), with a search. What the account owns comes
 //! first, with its level and constellation (or refinement); a character
-//! already in the plan is faded and can't be added twice. Clicking a card
+//! already in the plan is faded and can't be added twice. Weapons filter by
+//! type and rarity too. Clicking a card
 //! adds it and closes the dialog: a character from the levels the account
 //! has, to 90/90 with its talents to 10; a weapon from level 1 to its
 //! rarity's top.
+
+use std::collections::BTreeSet;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -15,6 +18,7 @@ use gpui::{
     Window, div, img, rems,
 };
 use herogpui::theme::ActiveTheme as _;
+use wish_core::model::Rarity;
 use wish_core::planner::PlanTarget;
 use wish_ui::ScrollExt as _;
 use wish_ui::StyledExt as _;
@@ -23,12 +27,17 @@ use wish_ui::{InputEvent, InputState};
 
 use super::PlannerView;
 use crate::app::{Library, Session};
-use wish_ui::{badge, input, theme};
+use wish_ui::{badge, filter_chip, format, input, theme};
 
 /// A card's width (and its picture's height), in rem.
 const CARD_REMS: f32 = 6.;
 /// Cards a row.
 const COLUMNS: u16 = 7;
+
+/// The weapon types, as the game data names them, in the game's order.
+const WEAPON_TYPES: [&str; 5] = ["Sword", "Claymore", "Polearm", "Catalyst", "Bow"];
+/// The rarities the weapons' filter offers.
+const WEAPON_RARITIES: [u8; 3] = [5, 4, 3];
 
 /// What the dialog adds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +53,10 @@ pub(super) struct AddDialog {
     session: Entity<Session>,
     view: WeakEntity<PlannerView>,
     search: Entity<InputState>,
+    /// The weapon types shown: all when none is picked.
+    types: BTreeSet<&'static str>,
+    /// The weapon rarities shown: all when none is picked.
+    rarities: BTreeSet<u8>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -87,6 +100,8 @@ impl AddDialog {
             session,
             view,
             search,
+            types: BTreeSet::new(),
+            rarities: BTreeSet::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -131,6 +146,8 @@ impl AddDialog {
                 .weapons()
                 .iter()
                 .filter(|w| matches(&w.name))
+                .filter(|w| self.types.is_empty() || self.types.contains(w.weapon.as_str()))
+                .filter(|w| self.rarities.is_empty() || self.rarities.contains(&w.rarity))
                 .map(|w| {
                     let best = owned.copies(&w.key).map(|copy| copy.refinement).max();
                     Card {
@@ -155,6 +172,57 @@ impl AddDialog {
             (rarity(a), &a.name).cmp(&(rarity(b), &b.name))
         });
         cards.into_iter().partition(|card| card.owned.is_some())
+    }
+
+    /// The weapons' filters: a chip per type and per rarity, each shown or
+    /// not; none on shows them all.
+    fn weapon_filters(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let accent = cx.theme().colors.accent.color;
+        let types = WEAPON_TYPES.map(|kind| {
+            let on = self.types.contains(kind);
+            filter_chip(
+                SharedString::from(format!("type-{kind}")),
+                format::weapon_type(kind),
+                accent,
+                on,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.types.remove(kind) {
+                    this.types.insert(kind);
+                }
+                cx.notify();
+            }))
+        });
+        let rarities = WEAPON_RARITIES.map(|stars| {
+            let on = self.rarities.contains(&stars);
+            let color = match stars {
+                5 => theme::rarity(Rarity::Five, cx),
+                4 => theme::rarity(Rarity::Four, cx),
+                _ => theme::palette(cx).blue,
+            };
+            filter_chip(
+                SharedString::from(format!("stars-{stars}")),
+                format!("{stars}★"),
+                color,
+                on,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.rarities.remove(&stars) {
+                    this.rarities.insert(stars);
+                }
+                cx.notify();
+            }))
+        });
+        // Each group on its own when the row can't hold both.
+        div()
+            .h_flex()
+            .flex_wrap()
+            .gap_x_4()
+            .gap_y_2()
+            .child(div().h_flex().flex_wrap().gap_2().children(types))
+            .child(div().h_flex().gap_2().children(rarities))
     }
 
     /// Adds the card's character or weapon, then closes the dialog.
@@ -214,6 +282,9 @@ impl AddDialog {
                     cx,
                 )))
             });
+        // The name on two lines at most, in a box as wide as the strip: laid
+        // straight in the centred flex box, it would keep to one line and be
+        // cut at both ends.
         let strip = div()
             .w_full()
             .h(rems(2.5))
@@ -223,17 +294,25 @@ impl AddDialog {
             .justify_center()
             .text_xs()
             .font_weight(FontWeight::BOLD)
-            .text_center()
-            .line_clamp(2)
             .text_color(if owned {
                 strip_text
             } else {
                 theme.colors.muted
             })
-            .child(card.name.clone());
+            .child(
+                div()
+                    .w_full()
+                    .text_center()
+                    .line_clamp(2)
+                    .text_ellipsis()
+                    .child(card.name.clone()),
+            );
         let key = card.key;
+        // The whole name, for one the strip cuts.
+        let name = SharedString::from(card.name.clone());
         div()
             .id(SharedString::from(format!("add-{key}")))
+            .tooltip(move |window, cx| wish_ui::Tooltip::new(name.clone()).build(window, cx))
             .v_flex()
             .w(rems(CARD_REMS))
             .rounded(wish_ui::theme::inner_radius(cx))
@@ -286,46 +365,51 @@ impl Render for AddDialog {
         let others: Vec<AnyElement> = others.into_iter().map(|c| self.card(c, cx)).collect();
         // The list scrolls within the dialog, which keeps to the window.
         let room = window.viewport_size().height * 0.6;
-        div().v_flex().gap_3().child(input(&self.search, cx)).child(
-            div()
-                .id("add-cards")
-                .max_h(room)
-                .overflow_y_scrollbar()
-                .child(
-                    div()
-                        .v_flex()
-                        .gap_4()
-                        .pr_2()
-                        .when(owned_count > 0, |this| {
-                            this.child(section(
-                                t!(
-                                    "planner-section-count",
-                                    title = owned_title,
-                                    count = owned_count
-                                ),
-                                owned,
-                            ))
-                        })
-                        .when(others_count > 0, |this| {
-                            this.child(section(
-                                t!(
-                                    "planner-section-count",
-                                    title = others_title,
-                                    count = others_count
-                                ),
-                                others,
-                            ))
-                        })
-                        .when(empty, |this| {
-                            this.child(
-                                div()
-                                    .text_sm()
-                                    .text_color(muted)
-                                    .child(t!("planner-no-match")),
-                            )
-                        }),
-                ),
-        )
+        div()
+            .v_flex()
+            .gap_3()
+            .child(input(&self.search, cx))
+            .children((self.kind == Kind::Weapon).then(|| self.weapon_filters(cx)))
+            .child(
+                div()
+                    .id("add-cards")
+                    .max_h(room)
+                    .overflow_y_scrollbar()
+                    .child(
+                        div()
+                            .v_flex()
+                            .gap_4()
+                            .pr_2()
+                            .when(owned_count > 0, |this| {
+                                this.child(section(
+                                    t!(
+                                        "planner-section-count",
+                                        title = owned_title,
+                                        count = owned_count
+                                    ),
+                                    owned,
+                                ))
+                            })
+                            .when(others_count > 0, |this| {
+                                this.child(section(
+                                    t!(
+                                        "planner-section-count",
+                                        title = others_title,
+                                        count = others_count
+                                    ),
+                                    others,
+                                ))
+                            })
+                            .when(empty, |this| {
+                                this.child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(muted)
+                                        .child(t!("planner-no-match")),
+                                )
+                            }),
+                    ),
+            )
     }
 }
 

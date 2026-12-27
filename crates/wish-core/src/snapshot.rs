@@ -1,7 +1,8 @@
 //! Lossless JSON snapshot of every account, for backups outside the app's
 //! folder (the mirror folder) and for moving data between machines: its
-//! wishes, since version 2 its characters, weapons, plan and inventory, and
-//! since version 3 its chronicle. Older versions still read (without those).
+//! wishes, since version 2 its characters, weapons, plan and inventory, since
+//! version 3 its chronicle, and since version 4 which plan entries are paused.
+//! Older versions still read (without those).
 //!
 //! UIGF is not used here: it requires numeric API ids and HoYoverse item ids,
 //! which migrated paimon.moe wishes do not have. A snapshot keeps every field
@@ -29,9 +30,10 @@ use crate::store::Store;
 /// name (Genshin Wishes), kept so that every snapshot written so far still
 /// reads, and the mirror file stays the same.
 pub const FORMAT: &str = "genshin-wishes-snapshot";
-/// The version this app writes. Versions 1 (wishes only) and 2 (without the
-/// chronicle) still read; a newer one is refused ([`Error::SnapshotTooNew`]).
-pub const VERSION: u32 = 3;
+/// The version this app writes. Versions 1 (wishes only), 2 (without the
+/// chronicle) and 3 (no entry paused) still read; a newer one is refused
+/// ([`Error::SnapshotTooNew`]).
+pub const VERSION: u32 = 4;
 
 /// Name of the snapshot kept in the mirror folder. One fixed name, so a
 /// syncing tool replaces the file instead of piling up copies.
@@ -78,7 +80,7 @@ pub struct SnapshotAccount {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weapons: Vec<SnapshotWeapon>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub plan: Vec<SnapshotPlanEntry>,
+    pub plan: Vec<SnapshotPlanItem>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub inventory: Vec<SnapshotStock>,
     /// Since version 3: the chronicle's periods, HoYoLAB's answers whole.
@@ -262,7 +264,17 @@ pub struct SnapshotStock {
     pub count: u64,
 }
 
-/// One entry of the plan.
+/// One entry of the plan, and (since version 4) whether the player paused
+/// it: `"paused": true` beside its fields, absent when it isn't.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnapshotPlanItem {
+    #[serde(flatten)]
+    pub entry: SnapshotPlanEntry,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paused: bool,
+}
+
+/// What one entry of the plan levels up.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum SnapshotPlanEntry {
@@ -449,6 +461,7 @@ pub struct SnapshotRecord {
 fn extras_of(store: &Store, account: AccountId) -> Result<SnapshotExtras> {
     let collection = store.collection(account)?;
     let inventory = store.inventory(account)?;
+    let paused = store.paused_plan_entries(account)?;
     Ok(SnapshotExtras {
         characters: (collection.characters.iter())
             .map(|c| SnapshotCharacter {
@@ -469,7 +482,10 @@ fn extras_of(store: &Store, account: AccountId) -> Result<SnapshotExtras> {
             })
             .collect(),
         plan: (store.plan(account)?.iter())
-            .map(|entry| (&entry.target).into())
+            .map(|entry| SnapshotPlanItem {
+                entry: (&entry.target).into(),
+                paused: paused.contains(&entry.id),
+            })
             .collect(),
         inventory: (inventory.materials.iter())
             .map(|(id, count)| SnapshotStock {
@@ -497,7 +513,7 @@ fn extras_of(store: &Store, account: AccountId) -> Result<SnapshotExtras> {
 struct SnapshotExtras {
     characters: Vec<SnapshotCharacter>,
     weapons: Vec<SnapshotWeapon>,
-    plan: Vec<SnapshotPlanEntry>,
+    plan: Vec<SnapshotPlanItem>,
     inventory: Vec<SnapshotStock>,
     chronicle: Vec<SnapshotRecord>,
 }
@@ -529,8 +545,12 @@ impl SnapshotAccount {
                     favourite: w.favourite,
                 })
                 .collect(),
+            paused_plan: (self.plan.iter().enumerate())
+                .filter(|(_, item)| item.paused)
+                .map(|(at, _)| at)
+                .collect(),
             plan: (std::mem::take(&mut self.plan).into_iter())
-                .map(PlanTarget::from)
+                .map(|item| PlanTarget::from(item.entry))
                 .collect(),
             inventory,
             records: (std::mem::take(&mut self.chronicle).into_iter())

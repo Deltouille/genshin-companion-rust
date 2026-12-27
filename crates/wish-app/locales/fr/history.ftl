@@ -3,6 +3,7 @@
 
 history-title = Historique
 history-mode-wishes = Vœux
+history-mode-stats = Statistiques
 history-mode-banners = Bannières
 history-show-rarity = Afficher les vœux { $stars }★
 history-hide-rarity = Masquer les vœux { $stars }★
@@ -27,9 +28,12 @@ history-wish-count = { $count ->
         [one] { $count } vœu
        *[other] { $count } vœux
     }
-history-five-pity = pity 5★ { $pity } / { $hard }
-history-four-pity = pity 4★ { $pity } / { $hard }
-history-next-five = prochain 5★ : { $odds }
+# Sous le titre, le type de bannière d’un coup d’œil.
+history-five-pity-label = Pity 5★
+history-four-pity-label = Pity 4★
+history-pity-of = { $pity } / { $hard }
+history-next-five-label = Prochain 5★
+history-guaranteed = Garanti
 
 ## Graphiques
 
@@ -47,8 +51,53 @@ history-banner-tooltip = { $total } · { $five } × 5★ · { $four } × 4★
 
 history-five-history = Historique des 5★
 history-pity-out-of = pity sur { $cap }
-history-primogems = Primo-gemmes
 history-no-five-on-banner = Aucun 5★ sur cette bannière.
+history-in-figures = En chiffres
+history-primogem-count = { $count } primo-gemmes
+history-total = Total
+history-share = Part
+history-average = Pity moy.
+# Une ligne du tableau 5★/4★, sous sa rareté : les 50/50 (ou 75/25) gagnés.
+# Court, la colonne est étroite ; l’étiquette au-dessus dit 50/50 ou 75/25.
+history-won-odds = Gagnés{ $odds ->
+       *[other] {""}
+    }
+# L’historique des 5★ : quels résultats, dans quel ordre, d’un coup d’œil.
+history-five-all = Tous
+history-five-won = Gagnés
+history-five-lost = Perdus
+history-five-guaranteed = Garantis
+history-five-order = Ordre des 5★
+history-sort-newest = Plus récents
+history-sort-oldest = Plus anciens
+history-sort-lowest-pity = Pity la plus basse
+history-sort-highest-pity = Pity la plus haute
+history-sort-name = Nom
+history-lowest-pity = Pity la plus basse
+history-highest-pity = Pity la plus haute
+history-win-streak = { $odds } gagnés d’affilée
+history-win-record = Record de { $odds } gagnés d’affilée
+history-five-none-match = Aucun 5★ ne correspond.
+# Les cartes des bannières.
+history-banners-title = { $count ->
+        [one] { $count } bannière
+       *[other] { $count } bannières
+    }
+history-banner-version = Version des bannières
+history-banner-order = Ordre des bannières
+history-all-versions = Toutes les versions
+history-version = Version { $major }.x
+history-banner-sort-newest = Plus récentes
+history-banner-sort-wishes = Plus de vœux
+history-banner-sort-pity = Meilleure pity 5★
+history-open-now = En cours
+history-five-count = { $count } × 5★
+history-banner-secondary = { $primogems } primo-gemmes · { $four } × 4★
+history-more-fives = + { $count ->
+        [one] { $count } autre
+       *[other] { $count } autres
+    }
+history-banner-fives = { $count } × 5★ sur cette bannière, dans l’ordre des vœux.
 
 ## Comptage à la main
 

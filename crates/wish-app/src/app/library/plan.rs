@@ -80,6 +80,30 @@ impl Library {
         )
     }
 
+    /// Pauses entry `id` of `account`'s plan, or resumes it.
+    pub fn set_plan_entry_paused(
+        &mut self,
+        account: Option<AccountId>,
+        id: i64,
+        paused: bool,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<()>> {
+        // Shown at once; the reload after the write confirms it.
+        if let Some(holdings) = account.and_then(|a| self.holdings.get_mut(&a)) {
+            if paused {
+                holdings.paused.insert(id);
+            } else {
+                holdings.paused.remove(&id);
+            }
+        }
+        self.write(
+            cx,
+            true,
+            move |store, _| Ok(store.set_plan_entry_paused(id, paused)?),
+            |_, ()| (),
+        )
+    }
+
     pub fn remove_plan_entry(&mut self, id: i64, cx: &mut Context<Self>) -> Task<Result<()>> {
         self.write(
             cx,

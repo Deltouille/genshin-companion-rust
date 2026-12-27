@@ -89,6 +89,9 @@ pub struct AccountSummary {
     /// What HoYoLAB said of its player at its last sync: the nickname in the
     /// game, the profile picture.
     pub profile: AccountProfile,
+    /// When it last imported wishes from the game or a file (local time,
+    /// RFC 3339), if it ever did.
+    pub last_import: Option<String>,
 }
 
 /// What one account owns and plans, as the player entered it.
@@ -96,6 +99,8 @@ pub struct AccountSummary {
 pub struct Holdings {
     /// The ascension plan, in order.
     pub plan: Vec<PlanEntry>,
+    /// The ids of its entries the player paused: left out of the costs.
+    pub paused: std::collections::BTreeSet<i64>,
     /// The materials it has.
     pub inventory: Inventory,
     /// The characters and weapons it has.
@@ -359,6 +364,11 @@ impl Library {
         &self.holdings(account).plan
     }
 
+    /// The ids of the entries of `account`'s plan the player paused.
+    pub fn paused(&self, account: Option<AccountId>) -> &std::collections::BTreeSet<i64> {
+        &self.holdings(account).paused
+    }
+
     /// The materials `account` has, as the player entered them.
     pub fn inventory(&self, account: Option<AccountId>) -> &Inventory {
         &self.holdings(account).inventory
@@ -531,6 +541,7 @@ fn load(store: &mut Store, data: &GameData, analyses: &Mutex<Analyses>) -> Resul
         };
         let holdings = Holdings {
             plan: store.plan(account.id)?,
+            paused: store.paused_plan_entries(account.id)?,
             inventory: store.inventory(account.id)?,
             owned: store.collection(account.id)?,
             battle_pass: store.battle_pass(account.id)?,
@@ -543,10 +554,12 @@ fn load(store: &mut Store, data: &GameData, analyses: &Mutex<Analyses>) -> Resul
         }
         all_holdings.insert(account.id, holdings);
         let profile = store.account_profile(account.id)?;
+        let last_import = store.last_import(account.id)?;
         accounts.push(AccountSummary {
             account,
             analysis,
             profile,
+            last_import,
         });
     }
     let backups = store.backups()?;

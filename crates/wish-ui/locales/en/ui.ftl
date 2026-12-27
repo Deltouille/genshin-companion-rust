@@ -58,6 +58,12 @@ ui-outcome-guaranteed = Guaranteed
 # The banner data doesn't match the wish: never happens in the game.
 ui-outcome-unexpected = Unexpected
 
+## Pity
+
+# Hovering the mark on a pity gauge.
+ui-soft-pity = From wish { $pity } on, the odds of a 5★ climb: players measured it, the game only says they rise.
+ui-pity-at = Pity { $pity }
+
 ## Quotes, around a name the player gave or a file's name
 
 ui-quoted = “{ $text }”
@@ -122,3 +128,26 @@ ui-stat-electro-dmg = Electro DMG Bonus
 ui-stat-dendro-dmg = Dendro DMG Bonus
 ui-stat-cryo-dmg = Cryo DMG Bonus
 ui-stat-geo-dmg = Geo DMG Bonus
+
+## Kinds of material, as the game's bag sorts them
+
+ui-kind-mora-exp = Mora and EXP
+ui-kind-gems = Ascension gems
+ui-kind-boss = Boss materials
+ui-kind-weekly = Weekly boss materials
+ui-kind-talent = Talent materials
+ui-kind-weapon = Weapon ascension materials
+ui-kind-common-drops = Common enemy drops
+ui-kind-elite-drops = Elite enemy drops
+ui-kind-local-specialties = Local specialties
+ui-kind-other = Other materials
+
+## Days of the week, short
+
+ui-weekday-mon = Mon
+ui-weekday-tue = Tue
+ui-weekday-wed = Wed
+ui-weekday-thu = Thu
+ui-weekday-fri = Fri
+ui-weekday-sat = Sat
+ui-weekday-sun = Sun

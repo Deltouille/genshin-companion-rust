@@ -1,6 +1,8 @@
 //! The planner's entries in the database. Every write is one transaction,
 //! after at most one backup an hour (`before-planning`).
 
+use std::collections::BTreeSet;
+
 use chrono::{Local, SecondsFormat};
 use rusqlite::{Connection, Row, Transaction, params};
 
@@ -72,6 +74,24 @@ impl Store {
         Ok(())
     }
 
+    /// The ids of `account`'s entries the player paused: kept in the plan,
+    /// left out of its costs and of what the inventory is shared out over.
+    pub fn paused_plan_entries(&self, account: AccountId) -> Result<BTreeSet<i64>> {
+        read_paused(&self.conn, account)
+    }
+
+    /// Pauses an entry, or resumes it.
+    pub fn set_plan_entry_paused(&mut self, id: i64, paused: bool) -> Result<()> {
+        self.backup_for_planning()?;
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "UPDATE plan_entries SET paused = ?2 WHERE id = ?1",
+            params![id, paused],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Removes an entry, and what its custom parts were.
     pub fn remove_plan_entry(&mut self, id: i64) -> Result<()> {
         self.backup_for_planning()?;
@@ -85,6 +105,16 @@ impl Store {
         tx.commit()?;
         Ok(())
     }
+}
+
+/// The ids of `account`'s paused entries, read through `conn`.
+pub(super) fn read_paused(conn: &Connection, account: AccountId) -> Result<BTreeSet<i64>> {
+    let mut stmt =
+        conn.prepare("SELECT id FROM plan_entries WHERE account_id = ?1 AND paused = 1")?;
+    let ids = stmt
+        .query_map([account.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
 }
 
 /// `account`'s plan, read through `conn` (a transaction too).

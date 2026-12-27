@@ -9,6 +9,8 @@ still reads, and that the app still writes the current one.
 - `snapshot-v3.json`: version 3, written by the code that introduced it, before its release raised the version
   number (so its `app_version` says 0.10.0): version 2's accounts, with a chronicle (a Spiral Abyss period, an
   Imaginarium Theater period, a Traveler's Diary month with its log), HoYoLAB's answers kept whole.
+- `snapshot-v4.json`: version 4, written by the code that introduced it (its `app_version` says 0.11.0): version 3's
+  file with Main's Amos' Bow paused (`"paused": true`).
 - `settings-v0.6.json`: `settings.json` as 0.6.0 writes it, every field set.
 
 The data is synthetic (the UID is `paimon-sample.json`'s). **Never edit or regenerate these files**: a change of

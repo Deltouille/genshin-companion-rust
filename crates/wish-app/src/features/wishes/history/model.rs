@@ -1,13 +1,13 @@
 //! What the history page shows of one banner type's wishes, as pure
 //! functions tested without GPUI: which rows, in which order (newest first,
 //! or by a column, a 10-pull kept in sequence), a page at a time, each cell's
-//! text, and the page's subtitle. The table's delegate (`table.rs`) draws them.
+//! text. The table's delegate (`table.rs`) draws them.
 
 use std::cmp::Ordering;
 use std::ops::Range;
 
 use wish_core::data::GameData;
-use wish_core::engine::{PoolAnalysis, Pull, RateUpOutcome};
+use wish_core::engine::{Pull, RateUpOutcome};
 use wish_core::model::{ItemType, Pool, Rarity, Wish};
 use wish_ui::format;
 
@@ -240,34 +240,9 @@ pub(super) fn item_name(wish: &Wish) -> String {
     }
 }
 
-/// "52 wishes · 5★ pity 12 / 90 · 4★ pity 3 / 10 · next 5★: 50/50".
-pub(super) fn subtitle(pool: &PoolAnalysis) -> String {
-    let counters = pool.counters;
-    let mut parts = vec![
-        t!("history-wish-count", count = counters.total),
-        t!(
-            "history-five-pity",
-            pity = counters.pity5,
-            hard = pool.pool.hard_pity_five()
-        ),
-        t!(
-            "history-four-pity",
-            pity = counters.pity4,
-            hard = pool.pool.hard_pity_four()
-        ),
-    ];
-    if let Some(guarantee) = pool.guarantee {
-        parts.push(t!(
-            "history-next-five",
-            odds = format::next_rate_up(pool.pool, guarantee.five)
-        ));
-    }
-    parts.join(" · ")
-}
-
 #[cfg(test)]
 mod tests {
-    use wish_core::engine::{self, Analysis};
+    use wish_core::engine::{self, Analysis, PoolAnalysis};
     use wish_core::import::paimon;
 
     use super::*;
@@ -356,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn cells_and_subtitle_read_as_the_game_writes() {
+    fn cells_read_as_the_game_writes() {
         let analysis = analysis();
         let pool = event(&analysis);
         let labels = banner_labels(GameData::embedded(), Pool::CharacterEvent);
@@ -376,10 +351,5 @@ mod tests {
         );
         assert_eq!(Col::of(Pool::Standard).len(), 6);
         assert!(Col::of(Pool::CharacterEvent).contains(&Col::RateUp));
-        let subtitle = subtitle(pool);
-        assert!(
-            subtitle.contains("5★ pity") && subtitle.contains(" / 90"),
-            "{subtitle}"
-        );
     }
 }

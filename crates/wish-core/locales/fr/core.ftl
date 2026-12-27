@@ -85,12 +85,13 @@ pool-character-event = Événement de personnage
 pool-weapon-event = Événement d’arme
 pool-chronicled = Vœux chroniques
 
-# Les mêmes, là où ils sont rangés sous « Vœux » (la barre latérale), donc plus courts.
+# Les mêmes, là où ils sont rangés sous « Vœux » (la barre latérale) : plus courts quand ça ne les
+# confond pas avec une autre page (« Personnages » des archives, « Chronique » la fonction).
 pool-short-beginners = Débutants
 pool-short-standard = Standard
-pool-short-character-event = Personnage
-pool-short-weapon-event = Arme
-pool-short-chronicled = Chroniques
+pool-short-character-event = Événement de personnage
+pool-short-weapon-event = Événement d’arme
+pool-short-chronicled = Vœux chroniques
 
 ## Imports
 

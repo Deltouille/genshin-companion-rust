@@ -1,11 +1,13 @@
 //! The overview's Wishes tab: the account's key figures, then one card per
-//! banner type (where pity stands, then the type in detail), then wishes and
-//! 5★ pity over time.
+//! banner type (where pity stands), the latest 5★, then wishes and 5★ pity
+//! over time. A banner type in detail is on its history page.
 
-mod details;
+mod latest_fives;
 mod monthly_chart;
 mod pool_card;
 mod totals;
+
+use std::rc::Rc;
 
 use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, Styled as _, Window, div, rems};
 use wish_core::data::GameData;
@@ -14,11 +16,12 @@ use wish_core::model::{Pool, Rarity};
 use wish_ui::StyledExt as _;
 use wish_ui::format;
 
-use super::NavigateHandler;
+use super::PoolHandler;
 use crate::app::images::Images;
 use crate::app::library::AccountSummary;
-use crate::shell::{Page, WishPage};
+use latest_fives::{TILE_REMS, five_stars, latest_fives};
 use monthly_chart::monthly_chart;
+pub(crate) use monthly_chart::{MonthlyPeriod, PeriodHandler};
 use pool_card::{POOL_CARD_REMS, pool_card};
 pub(super) use totals::figures;
 use totals::totals_row;
@@ -27,16 +30,29 @@ use totals::totals_row;
 /// stacked.
 const CHART_REMS: f32 = 20.;
 
-/// The account's wishes in figures. The cards' History buttons open the
-/// banner type's history through `on_navigate`.
-pub(super) fn wishes_tab(
-    summary: &AccountSummary,
-    data: Option<&GameData>,
-    images: &Images,
-    on_navigate: &NavigateHandler,
-    window: &mut Window,
-    cx: &mut App,
-) -> Div {
+/// What the Wishes tab shows, and where its links go.
+pub(super) struct WishesTab<'a> {
+    pub summary: &'a AccountSummary,
+    pub data: Option<&'a GameData>,
+    pub images: &'a Images,
+    /// How far back the chart of wishes per month goes.
+    pub period: MonthlyPeriod,
+    pub on_period: &'a PeriodHandler,
+    /// Opens a banner type's history on its figures tab, where it is in
+    /// detail.
+    pub on_details: &'a PoolHandler,
+}
+
+/// The account's wishes in figures.
+pub(super) fn wishes_tab(tab: WishesTab, window: &mut Window, cx: &mut App) -> Div {
+    let WishesTab {
+        summary,
+        data,
+        images,
+        period,
+        on_period,
+        on_details,
+    } = tab;
     let primogem = images.primogem();
     let analysis = &summary.analysis;
 
@@ -48,13 +64,12 @@ pub(super) fn wishes_tab(
         .collect();
 
     let cards = pools.iter().map(|pool| {
-        let page = Page::Wishes(WishPage::History(pool.pool));
-        let on_navigate = on_navigate.clone();
+        let (kind, on_details) = (pool.pool, on_details.clone());
         pool_card(
             pool,
             data,
             primogem.clone(),
-            move |_, window, cx| on_navigate(page, window, cx),
+            move |_, window, cx| on_details(kind, window, cx),
             cx,
         )
     });
@@ -68,6 +83,8 @@ pub(super) fn wishes_tab(
     let card_columns = even_columns(pools.len(), fit) as u16;
     let wide = room > 52.;
     let totals_columns = if room > 46. { 4 } else { 2 };
+    // The latest 5★, as many as a row of the card (its padding off) holds.
+    let five_columns = ((room - 2. + 1.) / (TILE_REMS + 1.)).floor().max(1.) as usize;
     // A row of two chart cards, the first taking two thirds of the
     // width, or one under the other. Each has a definite height, which
     // its chart fills.
@@ -100,10 +117,30 @@ pub(super) fn wishes_tab(
         ))
         // Cards of a row stretch to the tallest, so the row ends evenly.
         .child(div().grid().grid_cols(card_columns).gap_4().children(cards))
+        .child(latest_fives(
+            Rc::new(five_stars(analysis, data, images)),
+            five_columns,
+            cx,
+        ))
         .child(row(
-            monthly_chart(&analysis.monthly, cx).into_any_element(),
+            monthly_chart(&analysis.monthly, period, on_period, cx).into_any_element(),
             five_star_pity(analysis, cx).into_any_element(),
         ))
+}
+
+/// Lists every 5★ of the account in a dialog, as "See all" does.
+pub(crate) fn open_all_fives(
+    summary: &AccountSummary,
+    data: Option<&GameData>,
+    images: &Images,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    latest_fives::open_all(
+        Rc::new(five_stars(&summary.analysis, data, images)),
+        window,
+        cx,
+    );
 }
 
 /// How many columns lay `count` cards out when `fit` fit a row: as few rows

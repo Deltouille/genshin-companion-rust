@@ -16,6 +16,7 @@ use wish_core::{AppPaths, Store};
 const SNAPSHOT_V1: &str = include_str!("fixtures/witness/snapshot-v1.json");
 const SNAPSHOT_V2: &str = include_str!("fixtures/witness/snapshot-v2.json");
 const SNAPSHOT_V3: &str = include_str!("fixtures/witness/snapshot-v3.json");
+const SNAPSHOT_V4: &str = include_str!("fixtures/witness/snapshot-v4.json");
 const SETTINGS_V0_6: &str = include_str!("fixtures/witness/settings-v0.6.json");
 
 fn open_store(dir: &std::path::Path) -> Store {
@@ -272,13 +273,33 @@ fn the_version_3_witness_still_reads() {
 /// format moves to a new version, this test moves to its witness; the older
 /// witness keeps its reading test.
 #[test]
-fn the_snapshot_writer_still_writes_the_version_3_witness() {
+fn the_version_4_witness_still_reads() {
+    let snapshot = Snapshot::from_json(SNAPSHOT_V4.as_bytes()).unwrap();
+    assert_eq!(snapshot.version, 4);
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(dir.path());
-    let snapshot = Snapshot::from_json(SNAPSHOT_V3.as_bytes()).unwrap();
+    store.apply_import(snapshot.into_batch()).unwrap();
+    let main = store.accounts().unwrap()[0].id;
+    let plan = store.plan(main).unwrap();
+    let paused = store.paused_plan_entries(main).unwrap();
+    let keys: Vec<&str> = (plan.iter())
+        .filter(|entry| paused.contains(&entry.id))
+        .filter_map(|entry| match &entry.target {
+            wish_core::planner::PlanTarget::Weapon { key, .. } => Some(key.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!((plan.len(), keys), (5, vec!["amosbow"]));
+}
+
+#[test]
+fn the_snapshot_writer_still_writes_the_version_4_witness() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(dir.path());
+    let snapshot = Snapshot::from_json(SNAPSHOT_V4.as_bytes()).unwrap();
     store.apply_import(snapshot.into_batch()).unwrap();
     let written = Snapshot::from_store(&store).unwrap().to_json();
-    assert_eq!(content(&written), content(SNAPSHOT_V3.as_bytes()));
+    assert_eq!(content(&written), content(SNAPSHOT_V4.as_bytes()));
 }
 
 #[test]

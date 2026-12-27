@@ -63,10 +63,31 @@ impl EntryShare {
     }
 }
 
+/// Whether a tier the inventory is short of is crafted from the tiers below
+/// it (three for one), as the game lets the player do; off, each tier lacks
+/// what the bag doesn't hold of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Crafting {
+    #[default]
+    On,
+    Off,
+}
+
 impl PlannerData {
-    /// Shares `inventory` out over `plan`, in its order.
+    /// Shares `inventory` out over `plan`, in its order, crafting what a tier
+    /// is short of.
     pub fn allocate(&self, plan: &[PlanEntry], inventory: &Inventory) -> Allocation {
-        let mut pool = Pool::new(inventory);
+        self.allocate_crafting(plan, inventory, Crafting::On)
+    }
+
+    /// The same, crafting or not.
+    pub fn allocate_crafting(
+        &self,
+        plan: &[PlanEntry],
+        inventory: &Inventory,
+        crafting: Crafting,
+    ) -> Allocation {
+        let mut pool = Pool::new(inventory, crafting);
         let mut allocation = Allocation {
             needed: self.plan_totals(plan),
             ..Allocation::default()
@@ -124,6 +145,7 @@ struct Pool {
     character_exp: u64,
     /// The EXP of the ores.
     weapon_exp: u64,
+    crafting: Crafting,
 }
 
 /// What an entry lacks (EXP still as EXP), and what was crafted for it.
@@ -136,7 +158,7 @@ struct Short {
 }
 
 impl Pool {
-    fn new(inventory: &Inventory) -> Self {
+    fn new(inventory: &Inventory, crafting: Crafting) -> Self {
         let mut materials = inventory.materials.clone();
         let mut exp_of = |items: [(MaterialId, u64); 3]| -> u64 {
             (items.iter())
@@ -149,6 +171,7 @@ impl Pool {
             named: inventory.named.clone(),
             character_exp,
             weapon_exp,
+            crafting,
         }
     }
 
@@ -184,7 +207,7 @@ impl Pool {
                 let direct = need.min(counts[tier]);
                 counts[tier] -= direct;
                 let mut left = need - direct;
-                if left > 0 {
+                if left > 0 && self.crafting == Crafting::On {
                     let crafted = craftable(&counts[..tier]).min(left);
                     use_for_crafting(&mut counts, tier, crafted);
                     left -= crafted;

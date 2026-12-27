@@ -132,6 +132,11 @@ impl<V: Clone + PartialEq + 'static> PickerState<V> {
         self.items.is_empty()
     }
 
+    /// How many options it has.
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
     pub fn selected_value(&self) -> Option<&V> {
         self.selected
             .and_then(|ix| self.items.get(ix))

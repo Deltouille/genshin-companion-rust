@@ -15,8 +15,8 @@ use anyhow::{Context as _, Result, bail};
 use gpui::{AppContext as _, HeadlessAppContext};
 use wish_app::app::{Notice, notify};
 use wish_app::{
-    ArchivePage, ChroniclePage, ImportFromGame, Library, OverviewTab, Page, Services, Shell,
-    WishPage,
+    ArchivePage, ChroniclePage, HistoryTab, ImportFromGame, Library, OverviewTab, Page, Services,
+    Shell, WishPage,
 };
 use wish_core::AppPaths;
 use wish_core::collection::{OwnedCharacter, OwnedWeapon};
@@ -459,21 +459,53 @@ fn main() -> Result<()> {
             slide(&mut cx)?;
         }
 
+        // The Character Event's figures, then its banners.
+        for (tab, name) in [
+            (HistoryTab::Stats, "stats"),
+            (HistoryTab::Banners, "banners"),
+        ] {
+            cx.update(|cx| {
+                shell.update(cx, |shell, cx| {
+                    shell.navigate(Page::Wishes(WishPage::History(Pool::CharacterEvent)), cx);
+                    shell.show_history_tab(tab, cx);
+                })
+            });
+            cx.run_until_parked();
+            // Images load in the background, and the tabs' pill slides on the
+            // wall clock: draw again once both are done.
+            for _ in 0..4 {
+                std::thread::sleep(Duration::from_millis(300));
+                cx.advance_clock(Duration::from_millis(300));
+                cx.update_window(window, |_, window, _| window.refresh())?;
+                cx.run_until_parked();
+            }
+            shoot(&mut cx, format!("{name}-character-{mode_name}"))?;
+        }
         cx.update(|cx| {
             shell.update(cx, |shell, cx| {
-                shell.navigate(Page::Wishes(WishPage::History(Pool::CharacterEvent)), cx);
-                shell.show_banners(true, cx);
+                shell.show_history_tab(HistoryTab::Wishes, cx)
             })
         });
-        cx.run_until_parked();
-        for _ in 0..2 {
-            // Images load in the background; draw again once they have.
-            std::thread::sleep(Duration::from_millis(300));
+
+        // Every 5★, as the overview's "See all" lists them.
+        cx.update(|cx| {
+            shell.update(cx, |shell, cx| {
+                shell.navigate(Page::Overview(OverviewTab::Wishes), cx)
+            })
+        });
+        cx.update_window(window, |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.show_all_fives(window, cx))
+        })?;
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(400));
+            cx.advance_clock(Duration::from_millis(400));
             cx.update_window(window, |_, window, _| window.refresh())?;
             cx.run_until_parked();
         }
-        shoot(&mut cx, format!("banners-character-{mode_name}"))?;
-        cx.update(|cx| shell.update(cx, |shell, cx| shell.show_banners(false, cx)));
+        shoot(&mut cx, format!("overview-fives-{mode_name}"))?;
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))?;
+        cx.advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
 
         let settle = |cx: &mut HeadlessAppContext| -> Result<()> {
             for _ in 0..2 {
@@ -568,6 +600,39 @@ fn main() -> Result<()> {
         cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(Page::Planner, cx)));
         settle(&mut cx)?;
         shoot(&mut cx, format!("planner-{mode_name}"))?;
+        // The cards folded, then what the bag covers left out with the first
+        // entry paused (resumed after: the data folder keeps its plan).
+        let first = cx.update(|cx| library.read(cx).plan(account).first().map(|e| e.id));
+        for (compact, missing_only, name) in [(true, false, "compact"), (false, true, "missing")] {
+            let pause = |cx: &mut HeadlessAppContext, paused: bool| {
+                if let Some(id) = first.filter(|_| missing_only) {
+                    let task = cx.update(|cx| {
+                        library.update(cx, |l, cx| l.set_plan_entry_paused(account, id, paused, cx))
+                    });
+                    task.detach();
+                }
+            };
+            pause(&mut cx, true);
+            cx.update(|cx| {
+                shell.update(cx, |shell, cx| {
+                    shell.show_planner_view(compact, missing_only, cx)
+                })
+            });
+            // The switches' thumbs slide on the clock.
+            for _ in 0..20 {
+                cx.advance_clock(Duration::from_millis(50));
+                cx.run_until_parked();
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            settle(&mut cx)?;
+            shoot(&mut cx, format!("planner-{name}-{mode_name}"))?;
+            pause(&mut cx, false);
+            cx.update(|cx| shell.update(cx, |shell, cx| shell.show_planner_view(false, false, cx)));
+            for _ in 0..20 {
+                cx.run_until_parked();
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
         let custom = cx.update(|cx| {
             let plan = library.read(cx).plan(account);
             plan.iter()
@@ -684,20 +749,23 @@ fn main() -> Result<()> {
         cx.run_until_parked();
         cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(Page::Planner, cx)));
         cx.run_until_parked();
-        // "Add a character": the cards, what the account owns first.
-        cx.update_window(window, |_, window, cx| {
-            shell.update(cx, |shell, cx| shell.open_planner_add(false, window, cx))
-        })?;
-        for _ in 0..3 {
-            std::thread::sleep(Duration::from_millis(400));
-            cx.advance_clock(Duration::from_millis(400));
-            cx.update_window(window, |_, window, _| window.refresh())?;
+        // "Add a character" and "Add a weapon": the cards, what the account
+        // owns first.
+        for (weapon, name) in [(false, "planner-add"), (true, "planner-add-weapon")] {
+            cx.update_window(window, |_, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_planner_add(weapon, window, cx))
+            })?;
+            for _ in 0..3 {
+                std::thread::sleep(Duration::from_millis(400));
+                cx.advance_clock(Duration::from_millis(400));
+                cx.update_window(window, |_, window, _| window.refresh())?;
+                cx.run_until_parked();
+            }
+            shoot(&mut cx, format!("{name}-{mode_name}"))?;
+            cx.update_window(window, |_, window, cx| window.close_dialog(cx))?;
+            cx.advance_clock(Duration::from_secs(1));
             cx.run_until_parked();
         }
-        shoot(&mut cx, format!("planner-add-{mode_name}"))?;
-        cx.update_window(window, |_, window, cx| window.close_dialog(cx))?;
-        cx.advance_clock(Duration::from_secs(1));
-        cx.run_until_parked();
         // The resin estimate's options.
         cx.update_window(window, |_, window, cx| {
             shell.update(cx, |shell, cx| shell.open_resin_options(window, cx))

@@ -65,17 +65,22 @@ of them mean the banner data is stale). A wish exactly at a banner's end stays o
 
 ## The pages
 
-**The Overview's Wishes tab** (`crates/wish-app/src/features/overview/wishes/`), top to bottom: the key figures
-(`totals.rs`; two by two on a narrow page; `totals::figures` is the card the three tabs share), one card per banner
-type (`pool_card.rs`: its latest banner and a link to its history, 5★ and 4★ pity with the next one's odds, then
-`details.rs`, paimon.moe's per-type summary, and every 5★ as a chip coloured by pity), then the charts: wishes, 4★
-and 5★ per month as overlaid areas (`monthly_chart.rs`), and each 5★'s pity in time order (`wish_ui::pity_chart`).
-Everything about a banner type stays in its one card. The cards go as many a row as fit (`POOL_CARD_REMS` each) in
-even rows (four as two by two, `even_columns`) and stretch to the row's tallest; the charts sit side by side (two
-thirds, one third) or stack, at a fixed height (`CHART_REMS`).
+**The Overview's Wishes tab** (`crates/wish-app/src/features/overview/wishes/`), top to bottom, under the UID and
+the date of the last import from the game or a file (`Store::last_import`: undone imports and counting by hand left
+out): the key figures (`totals.rs`; two by two on a narrow page; `totals::figures` is the card the three tabs share),
+one compact card per banner type (`pool_card.rs`: its latest banner; 5★ pity out of the hard pity on
+`wish_ui::pity_gauge`, marked at `Pool::soft_pity_five`, which players measured and the game doesn't say, with the
+next 5★'s odds; 4★ pity on a line; its 5★ and their average pity, its 50/50 record, its latest 5★; its wishes and
+primogems), the latest 5★ over every banner type with their picture, pity and outcome in words (`latest_fives.rs`;
+"See all" lists every one in a dialog), then the charts: wishes, 4★ and 5★ per month as overlaid areas over 6
+months, a year or everything (`monthly_chart.rs`, `MonthlyPeriod`, kept by the shell while the app runs), and each
+5★'s pity in time order (`wish_ui::pity_chart`). A banner type in detail (paimon.moe's table, every 5★) is on its
+history page's Statistics tab, which the card's chevron opens. The cards go as many a row as fit (`POOL_CARD_REMS`
+each, four on a 1280 px window) in even rows (four as two by two, `even_columns`) and stretch to the row's tallest,
+their feet aligned; the charts sit side by side (two thirds, one third) or stack, at a fixed height (`CHART_REMS`).
 
 **A banner type's history** (`crates/wish-app/src/features/wishes/history/`): `model.rs` builds the rows, cells,
-sort and subtitle as pure functions tested on the sample save. `table.rs` draws them in HeroGPUI's `Table`, its
+sort as pure functions tested on the sample save. `table.rs` draws them in HeroGPUI's `Table`, its
 secondary variant ([ui.md](ui.md)): the columns' names on a grey band (drawn by `PullTable::render` under the table,
 round at the top only) with a short rule between two, 14 px text; rows 4 rem tall with the item's icon at 3 rem (the
 user's choice, `ROW_REMS`), each cell centred, only those on screen built (`virtual_rows`, from a snapshot of the
@@ -85,7 +90,16 @@ hand can then be deleted); pages of 25/50/100; a "Type" column (rarity and chara
 up to 60.25 rem so the table fits a 1280 px window; on a wider one the item and banner columns share the room (every
 column has a floor, so the table never sizes them from the rows on screen), so no column is resized by hand.
 `charts.rs`: the rarity donut, wishes per banner, each 5★'s pity; the strip hides on windows under 50 rem high,
-since the table scrolls on its own. `banners.rs`: the banner view, the 5★ history then a grid of banner cards. `manual_counting.rs`: +1/+10 and "Add a 4★ or 5★".
+since the table scrolls on its own. Three tabs: Wishes (the table), Statistics, Banners. Under the title, on all
+three, the type at a glance: its wishes and primogems, 5★ and 4★ pity out of the hard
+pity, the next 5★'s odds where there is a 50/50 (`HistoryView::render_figures`, `PageFrame::summary`).
+`stats.rs`: the Statistics tab, the banner type in figures (`summary.rs`: after paimon.moe's per-type summary, the
+5★ and 4★ with their share and average pity, the 50/50 record, the 4★ split) beside the 5★ history (filtered by
+outcome, ordered, with the lowest and highest pity and the 50/50 runs, each pity on `wish_ui::pity_bar`).
+`banners.rs`: the Banners tab, the cards, of one major version or all, newest first, by wishes or by lowest 5★ pity (`banner_model.rs`, pure
+and tested; the pickers' choices kept on the entity, reset on another banner type). A card leads with its wishes
+and 5★, lists three 5★ and opens the rest in a dialog (`wish_ui::open_pull_list`), and says "Open now" while
+`engine::banner_open` holds on the account's server clock. `manual_counting.rs`: +1/+10 and "Add a 4★ or 5★".
 
 ## The acceptance tests
 

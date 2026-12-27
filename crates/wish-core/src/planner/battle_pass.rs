@@ -24,7 +24,7 @@ use std::sync::LazyLock;
 use chrono::{DateTime, FixedOffset, TimeDelta};
 use serde::Deserialize;
 
-use super::{Allocation, Inventory, MaterialId, PlanEntry, PlannerData, Role};
+use super::{Allocation, Crafting, Inventory, MaterialId, PlanEntry, PlannerData, Role};
 use crate::error::{Error, Result};
 use crate::model::text_enum;
 
@@ -412,11 +412,23 @@ impl PlannerData {
         rewards: &BattlePassRewards,
         picks: BoxPicks,
     ) -> (Allocation, BattlePassShare) {
+        self.allocate_with_crafting(plan, inventory, rewards, picks, Crafting::On)
+    }
+
+    /// The same, crafting or not.
+    pub fn allocate_with_crafting(
+        &self,
+        plan: &[PlanEntry],
+        inventory: &Inventory,
+        rewards: &BattlePassRewards,
+        picks: BoxPicks,
+        crafting: Crafting,
+    ) -> (Allocation, BattlePassShare) {
         let mut bag = inventory.clone();
         for (&id, &count) in &rewards.materials {
             *bag.materials.entry(id).or_default() += count;
         }
-        let first = self.allocate(plan, &bag);
+        let first = self.allocate_crafting(plan, &bag, crafting);
 
         // What the plan lacks, each material in the order the plan first
         // lacks it.
@@ -515,7 +527,7 @@ impl PlannerData {
         for (id, count) in share.picked_materials() {
             *bag.materials.entry(id).or_default() += count;
         }
-        (self.allocate(plan, &bag), share)
+        (self.allocate_crafting(plan, &bag, crafting), share)
     }
 }
 

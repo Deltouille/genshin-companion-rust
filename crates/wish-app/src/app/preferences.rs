@@ -112,6 +112,11 @@ impl Preferences {
         self.change(|settings| settings.resin = options, cx)
     }
 
+    /// Whether the planner crafts a tier short from the tiers below.
+    pub fn set_crafting(&mut self, crafting: bool, cx: &mut Context<Self>) -> Task<Result<()>> {
+        self.change(|settings| settings.no_crafting = !crafting, cx)
+    }
+
     /// Puts the interface in `language`, or the system's (`None`), at once.
     pub fn set_language(
         &mut self,

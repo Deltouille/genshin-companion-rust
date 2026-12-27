@@ -203,6 +203,25 @@ impl Store {
             |row| row.get(0),
         )?)
     }
+
+    /// When the account last imported wishes from the game or a file (local
+    /// time, RFC 3339): imports undone and wishes counted by hand are left
+    /// out. `None` before the first.
+    pub fn last_import(&self, account: AccountId) -> Result<Option<String>> {
+        // By id rather than by time: the times carry the offset of the day
+        // they were taken, so their text doesn't sort across a change of
+        // daylight saving time.
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT imported_at FROM imports \
+                 WHERE account_id = ?1 AND undone_at IS NULL AND source <> ?2 \
+                 ORDER BY id DESC LIMIT 1",
+                params![account.0, crate::import::ImportSource::Manual],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
 }
 
 /// An account's name, trimmed; never empty.

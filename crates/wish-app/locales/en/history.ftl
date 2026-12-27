@@ -3,6 +3,7 @@
 
 history-title = History
 history-mode-wishes = Wishes
+history-mode-stats = Statistics
 history-mode-banners = Banners
 history-show-rarity = Show the { $stars }★ wishes
 history-hide-rarity = Hide the { $stars }★ wishes
@@ -27,9 +28,12 @@ history-wish-count = { $count ->
         [one] { $count } wish
        *[other] { $count } wishes
     }
-history-five-pity = 5★ pity { $pity } / { $hard }
-history-four-pity = 4★ pity { $pity } / { $hard }
-history-next-five = next 5★: { $odds }
+# Under the title, the banner type at a glance.
+history-five-pity-label = 5★ pity
+history-four-pity-label = 4★ pity
+history-pity-of = { $pity } / { $hard }
+history-next-five-label = Next 5★
+history-guaranteed = Guaranteed
 
 ## Charts
 
@@ -47,8 +51,47 @@ history-banner-tooltip = { $total } · { $five } × 5★ · { $four } × 4★
 
 history-five-history = 5★ history
 history-pity-out-of = pity out of { $cap }
-history-primogems = Primogems
 history-no-five-on-banner = No 5★ on this banner.
+history-in-figures = In figures
+history-primogem-count = { $count } primogems
+history-total = Total
+history-share = Share
+history-average = Avg. pity
+# A row of the 5★/4★ table: "Won 50/50" or "Won 75/25".
+history-won-odds = Won { $odds }
+# The 5★ history: which outcomes, in what order, at a glance.
+history-five-all = All
+history-five-won = Won
+history-five-lost = Lost
+history-five-guaranteed = Guaranteed
+history-five-order = Order of the 5★
+history-sort-newest = Newest first
+history-sort-oldest = Oldest first
+history-sort-lowest-pity = Lowest pity
+history-sort-highest-pity = Highest pity
+history-sort-name = Name
+history-lowest-pity = Lowest pity
+history-highest-pity = Highest pity
+history-win-streak = { $odds } won in a row
+history-win-record = Most { $odds } won in a row
+history-five-none-match = No 5★ match.
+# The banner cards.
+history-banners-title = { $count ->
+        [one] { $count } banner
+       *[other] { $count } banners
+    }
+history-banner-version = Version of the banners
+history-banner-order = Order of the banners
+history-all-versions = All versions
+history-version = Version { $major }.x
+history-banner-sort-newest = Newest first
+history-banner-sort-wishes = Most wishes
+history-banner-sort-pity = Lowest 5★ pity
+history-open-now = Open now
+history-five-count = { $count } × 5★
+history-banner-secondary = { $primogems } primogems · { $four } × 4★
+history-more-fives = + { $count } more
+history-banner-fives = { $count } × 5★ on this banner, in the order wished.
 
 ## Counting by hand
 

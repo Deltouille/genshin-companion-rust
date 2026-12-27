@@ -1,27 +1,33 @@
 //! History of one banner type: every wish newest first, or banner by banner.
 
+mod banner_model;
 mod banners;
 mod charts;
 mod manual_counting;
 mod model;
+mod stats;
+mod summary;
 mod table;
 
 use std::sync::Arc;
 
 use gpui::{
-    Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Window, div, prelude::FluentBuilder as _,
+    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
 };
 use wish_core::data::GameData;
 use wish_core::engine::Analysis;
-use wish_core::model::{Pool, Rarity, Wish};
+use wish_core::model::{Pool, Rarity, Server, Wish};
 use wish_ui::StyledExt as _;
+use wish_ui::{PickerEvent, PickerItem, PickerState};
 
 use crate::app::images::Images;
 use crate::app::{Library, Session};
-use model::{rarity_ix, subtitle};
+use banner_model::{BannerSort, FiveFilter, FiveSort};
+use herogpui::theme::ActiveTheme as _;
+use model::rarity_ix;
 use table::PullTable;
-use wish_ui::{PageFrame, Segmented, card, filter_chip};
+use wish_ui::{PageFrame, Segmented, card, filter_chip, format};
 
 /// The height of the charts above the table, in rem.
 const CHARTS_REMS: f32 = 12.0;
@@ -29,20 +35,37 @@ const CHARTS_REMS: f32 = 12.0;
 /// table (which then keeps about seven rows at 800 px).
 const CHARTS_MIN_WINDOW_REMS: f32 = 50.0;
 
+/// The tabs of a banner type's history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
+pub enum HistoryTab {
     /// Every wish, newest first.
     Wishes,
-    /// One entry per banner, with its art and numbers.
+    /// The banner type in figures, and its 5★ history.
+    Stats,
+    /// One card per banner, with its art and numbers.
     Banners,
 }
 
-/// What the page shows, kept for the banner view.
+impl HistoryTab {
+    const ALL: [HistoryTab; 3] = [Self::Wishes, Self::Stats, Self::Banners];
+
+    fn label(self) -> String {
+        match self {
+            Self::Wishes => t!("history-mode-wishes"),
+            Self::Stats => t!("history-mode-stats"),
+            Self::Banners => t!("history-mode-banners"),
+        }
+    }
+}
+
+/// What the page shows, kept for the figures and banners tabs.
 struct Shown {
     analysis: Arc<Analysis>,
     pool: Pool,
     data: Arc<GameData>,
     images: Arc<Images>,
+    /// The account's server, whose clock says which banner is open.
+    server: Option<Server>,
 }
 
 /// What the counting controls ask for, carried out in `manual_counting.rs`.
@@ -55,8 +78,8 @@ enum ManualAction {
     Delete(Wish),
 }
 
-/// The history page of one banner type: the wish table or the banner view,
-/// and the controls to count wishes by hand.
+/// The history page of one banner type: the wish table, its figures or its
+/// banners, and the controls to count wishes by hand.
 ///
 /// An entity: it keeps its own state (the table, the view and filters, the
 /// selected row) between renders. It holds the library and the session and
@@ -72,10 +95,16 @@ pub struct HistoryView {
     /// The key (wish id) of the row selected.
     selected: Option<SharedString>,
     shown: Option<Shown>,
-    mode: Mode,
+    mode: HistoryTab,
     /// Which rarities are listed: 5★, 4★, 3★.
     rarities: [bool; 3],
-    subtitle: SharedString,
+    /// The figures tab's 5★ history: which outcomes it lists, in what order.
+    five_filter: FiveFilter,
+    five_sort: Entity<PickerState<FiveSort>>,
+    /// The banners tab's cards: of which major version (all for `None`), in what
+    /// order.
+    banner_version: Entity<PickerState<Option<u32>>>,
+    banner_sort: Entity<PickerState<BannerSort>>,
     /// Show the controls to count wishes by hand.
     manual_counting: bool,
     /// The selected row, when it is a wish entered by hand.
@@ -86,9 +115,22 @@ pub struct HistoryView {
 impl HistoryView {
     pub fn new(session: Entity<Session>, _: &mut Window, cx: &mut Context<Self>) -> Self {
         let library = session.read(cx).library().clone();
+        let five_sort = cx.new(|cx| PickerState::new(five_sorts(), Some(0), cx));
+        let banner_version = cx.new(|cx| PickerState::new(versions(&[]), Some(0), cx));
+        let banner_sort = cx.new(|cx| PickerState::new(banner_sorts(), Some(0), cx));
         let subscriptions = vec![
             cx.observe(&library, |this, _, cx| this.refresh(cx)),
             cx.observe(&session, |this, _, cx| this.refresh(cx)),
+            // A new order or version: draw again with it.
+            cx.subscribe(&five_sort, |_, _, _: &PickerEvent<FiveSort>, cx| {
+                cx.notify()
+            }),
+            cx.subscribe(&banner_version, |_, _, _: &PickerEvent<Option<u32>>, cx| {
+                cx.notify()
+            }),
+            cx.subscribe(&banner_sort, |_, _, _: &PickerEvent<BannerSort>, cx| {
+                cx.notify()
+            }),
         ];
         Self {
             library,
@@ -97,9 +139,12 @@ impl HistoryView {
             table: PullTable::new(),
             selected: None,
             shown: None,
-            mode: Mode::Wishes,
+            mode: HistoryTab::Wishes,
             rarities: [true, true, true],
-            subtitle: SharedString::default(),
+            five_filter: FiveFilter::All,
+            five_sort,
+            banner_version,
+            banner_sort,
             manual_counting: false,
             selected_manual: None,
             _subscriptions: subscriptions,
@@ -124,7 +169,9 @@ impl HistoryView {
         };
         let manual_counting = library.settings(cx).manual_counting;
         let images = library.images(cx).clone();
-        let analysis = match self.session.read(cx).summary(cx) {
+        let summary = self.session.read(cx).summary(cx);
+        let server = summary.and_then(|summary| summary.account.server);
+        let analysis = match summary {
             Some(summary) => summary.analysis.clone(),
             // Counting by hand from scratch: an empty page with the controls.
             None if manual_counting => Arc::new(Analysis {
@@ -134,7 +181,7 @@ impl HistoryView {
             None => return,
         };
         self.set_manual_counting(manual_counting, cx);
-        self.show(analysis, pool, data, images, cx);
+        self.show(analysis, pool, data, images, server, cx);
     }
 
     /// Shows `pool` of `analysis`. Keeps the filter and view when only the
@@ -145,16 +192,27 @@ impl HistoryView {
         pool: Pool,
         data: Arc<GameData>,
         images: Arc<Images>,
+        server: Option<Server>,
         cx: &mut Context<Self>,
     ) {
-        if self.shown.as_ref().map(|s| s.pool) != Some(pool) {
+        let other_pool = self.shown.as_ref().map(|s| s.pool) != Some(pool);
+        if other_pool {
             self.rarities = [true, true, true];
-            self.mode = Mode::Wishes;
+            self.mode = HistoryTab::Wishes;
+            self.five_filter = FiveFilter::All;
         }
+        // The pickers' options, in the language now: the same choice kept,
+        // the first on another banner type.
+        let majors = analysis
+            .pool(pool)
+            .map(|shown| banner_model::majors(shown, data.banners.for_pool(pool)))
+            .unwrap_or_default();
+        keep_choice(&self.five_sort, five_sorts(), other_pool, cx);
+        keep_choice(&self.banner_version, versions(&majors), other_pool, cx);
+        keep_choice(&self.banner_sort, banner_sorts(), other_pool, cx);
         // The selected wish may be gone.
         self.selected = None;
         self.selected_manual = None;
-        self.subtitle = analysis.pool(pool).map(subtitle).unwrap_or_default().into();
         let rarities = self.rarities;
         let (table_analysis, table_data, table_images) =
             (analysis.clone(), data.clone(), images.clone());
@@ -165,6 +223,7 @@ impl HistoryView {
             pool,
             data,
             images,
+            server,
         });
         cx.notify();
     }
@@ -176,9 +235,9 @@ impl HistoryView {
         }
     }
 
-    /// Switches between the wish list and the banner view.
-    pub fn show_banners(&mut self, banners: bool, cx: &mut Context<Self>) {
-        self.mode = if banners { Mode::Banners } else { Mode::Wishes };
+    /// Shows tab `tab`: the wish list, the figures, the banners.
+    pub fn show_tab(&mut self, tab: HistoryTab, cx: &mut Context<Self>) {
+        self.mode = tab;
         cx.notify();
     }
 
@@ -197,20 +256,22 @@ impl Render for HistoryView {
             .as_ref()
             .map_or_else(|| t!("history-title"), |s| s.pool.display_name());
         let mode = self.mode;
-        let switch = Segmented::new("history-mode")
-            .option(t!("history-mode-wishes"))
-            .option(t!("history-mode-banners"))
-            .selected(match mode {
-                Mode::Wishes => 0,
-                Mode::Banners => 1,
+        let switch = HistoryTab::ALL
+            .iter()
+            .fold(Segmented::new("history-mode"), |switch, tab| {
+                switch.option(tab.label())
             })
+            .selected(
+                HistoryTab::ALL
+                    .iter()
+                    .position(|tab| *tab == mode)
+                    .unwrap_or(0),
+            )
             .on_select(cx.listener(|this, ix: &usize, _, cx| {
-                this.mode = if *ix == 1 {
-                    Mode::Banners
-                } else {
-                    Mode::Wishes
-                };
-                cx.notify();
+                if let Some(tab) = HistoryTab::ALL.get(*ix) {
+                    this.mode = *tab;
+                    cx.notify();
+                }
             }));
         let filters =
             div()
@@ -246,14 +307,14 @@ impl Render for HistoryView {
             .flex_wrap()
             .gap_4()
             .child(switch)
-            .when(mode == Mode::Wishes, |this| this.child(filters))
+            .when(mode == HistoryTab::Wishes, |this| this.child(filters))
             .children(manual);
 
         let body = match mode {
             // The charts, then the table filling the rest of the page. The table
             // scrolls on its own, so the page does not: on a window too short to
             // leave the table room, the charts step aside.
-            Mode::Wishes => div()
+            HistoryTab::Wishes => div()
                 .size_full()
                 .child(
                     div()
@@ -292,12 +353,133 @@ impl Render for HistoryView {
                         ),
                 )
                 .into_any_element(),
-            Mode::Banners => self.render_banners(window, cx),
+            HistoryTab::Stats => self.render_stats(window, cx),
+            HistoryTab::Banners => self.render_banners(window, cx),
         };
 
         PageFrame::new(title, body)
-            .subtitle(self.subtitle.clone())
+            .when_some(self.render_figures(cx), |frame, figures| {
+                frame.summary(figures)
+            })
             .toolbar(toolbar)
             .body_scrolls()
     }
+}
+
+impl HistoryView {
+    /// Under the title, the banner type at a glance: its wishes and what they
+    /// cost, 5★ and 4★ pity out of the hard pity, and the odds of the next
+    /// 5★ where the banner has a 50/50.
+    fn render_figures(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let shown = self.shown.as_ref()?;
+        let pool = shown.analysis.pool(shown.pool)?;
+        let colors = &cx.theme().colors;
+        let counters = pool.counters;
+        let figure = |label: String, value: gpui::AnyElement| {
+            div()
+                .v_flex()
+                .gap_0p5()
+                .child(wish_ui::stat_label(label, cx))
+                .child(value)
+        };
+        let number = |text: String, color: gpui::Hsla| {
+            div()
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .text_color(color)
+                .child(text)
+        };
+        let wishes = div()
+            .h_flex()
+            .gap_2()
+            .child(number(format::count(counters.total), colors.foreground))
+            .child(div().text_sm().text_color(colors.muted).child(t!(
+                "history-primogem-count",
+                count = format::primogems(counters.total)
+            )));
+        let pity = |pity: u32, hard: u32, rarity: Rarity| {
+            number(
+                t!("history-pity-of", pity = pity, hard = hard),
+                wish_ui::theme::rarity(rarity, cx),
+            )
+        };
+        let next = pool.guarantee.map(|guarantee| {
+            let gold = wish_ui::theme::rarity(Rarity::Five, cx);
+            if guarantee.five {
+                wish_ui::badge(t!("history-guaranteed"), wish_ui::theme::soft(gold), cx)
+            } else {
+                wish_ui::badge(
+                    format::next_rate_up(pool.pool, false),
+                    (colors.muted, colors.default.color),
+                    cx,
+                )
+            }
+        });
+        Some(
+            div()
+                .h_flex()
+                .flex_wrap()
+                .gap_x_8()
+                .gap_y_2()
+                .child(figure(t!("history-wishes"), wishes.into_any_element()))
+                .child(figure(
+                    t!("history-five-pity-label"),
+                    pity(counters.pity5, pool.pool.hard_pity_five(), Rarity::Five)
+                        .into_any_element(),
+                ))
+                .child(figure(
+                    t!("history-four-pity-label"),
+                    pity(counters.pity4, pool.pool.hard_pity_four(), Rarity::Four)
+                        .into_any_element(),
+                ))
+                .children(next.map(|next| {
+                    figure(
+                        t!("history-next-five-label"),
+                        div().h_flex().child(next).into_any_element(),
+                    )
+                })),
+        )
+    }
+}
+
+/// The orders of the 5★ history, in the current language.
+fn five_sorts() -> Vec<PickerItem<FiveSort>> {
+    FiveSort::ALL
+        .iter()
+        .map(|sort| PickerItem::new(sort.label(), *sort))
+        .collect()
+}
+
+/// The orders of the banner cards.
+fn banner_sorts() -> Vec<PickerItem<BannerSort>> {
+    BannerSort::ALL
+        .iter()
+        .map(|sort| PickerItem::new(sort.label(), *sort))
+        .collect()
+}
+
+/// Every version, then each major version wished on, newest first.
+fn versions(majors: &[u32]) -> Vec<PickerItem<Option<u32>>> {
+    std::iter::once(PickerItem::new(t!("history-all-versions"), None))
+        .chain(
+            majors
+                .iter()
+                .map(|major| PickerItem::new(t!("history-version", major = *major), Some(*major))),
+        )
+        .collect()
+}
+
+/// Gives a picker its options anew, keeping its choice, or going back to the
+/// first when `reset` (another banner type) or when the choice is gone.
+fn keep_choice<V: Clone + PartialEq + 'static>(
+    state: &Entity<PickerState<V>>,
+    items: Vec<PickerItem<V>>,
+    reset: bool,
+    cx: &mut Context<HistoryView>,
+) {
+    state.update(cx, |state, cx| {
+        state.set_items(items, cx);
+        if reset || state.selected_value().is_none() {
+            state.set_selected_index(Some(0), cx);
+        }
+    });
 }

@@ -194,6 +194,7 @@ that changes one of those calls `Store::changed`, or the app keeps a stale analy
 | `009_battle_pass_picks.sql` | the series picked for the pass's boxes |
 | `010_chronicle.sql` | the chronicle |
 | `011_account_profiles.sql` | what HoYoLAB says of each account's player (nickname, profile picture) |
+| `012_plan_paused.sql` | a plan entry the player paused (`plan_entries.paused`): kept, left out of the costs, the share-out and the resin |
 
 Never edit a migration that shipped: add the next one and append it. A negative `user_version` (no app writes one,
 and it would skip every migration) is refused untouched (`Error::SchemaDamaged`), and a restore takes nothing below
@@ -235,11 +236,11 @@ manual counters, game ids, characters, weapons, plan, inventory and chronicle. T
 as records of the format's own (`SnapshotCharacter`, `SnapshotPlanEntry`…), not the app's types, so changing a
 type never changes the file.
 
-- Format `genshin-wishes-snapshot` (the app's former name, kept so every file still reads), version 3 (the
-  chronicle, each period's HoYoLAB answer whole); versions 1 (wishes only) and 2 (no chronicle) still read; a newer
-  one is refused.
+- Format `genshin-wishes-snapshot` (the app's former name, kept so every file still reads), version 4 (the
+  chronicle, each period's HoYoLAB answer whole; a paused plan entry says `"paused": true`); versions 1 (wishes only),
+  2 (no chronicle) and 3 (no entry paused) still read; a newer one is refused.
 - Importing one merges it (`AccountBatch::extras`, `store/merge.rs`): characters and weapon copies added or raised,
-  never lowered; plan entries not planned yet added; materials the account has none of added; the chronicle's
+  never lowered; plan entries not planned yet added (paused if they were); materials the account has none of added; the chronicle's
   periods merged by its own rule (one kept once over stays). The same snapshot twice changes nothing.
 - The **mirror** is a snapshot written to a folder the player chose (synced by Syncthing, Nextcloud…), under one
   fixed name (`MIRROR_FILE`), a moment after the last change ([app-state.md](app-state.md)).

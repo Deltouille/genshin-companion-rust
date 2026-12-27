@@ -43,7 +43,7 @@ use crate::features::archive::{CharactersView, EditMaterial, ResourcesView, Weap
 use crate::features::chronicle::ChronicleView;
 use crate::features::credits::Credits;
 use crate::features::imports::Imports;
-use crate::features::overview::Overview;
+use crate::features::overview::{MonthlyPeriod, Overview};
 use crate::features::planner::PlannerView;
 use crate::features::settings::SettingsPage;
 use crate::features::wishes::history::HistoryView;
@@ -112,6 +112,8 @@ pub struct Shell {
     page: Page,
     /// The overview's tab last shown, which its sidebar entry opens again.
     overview_tab: OverviewTab,
+    /// How far back the overview's chart of wishes per month goes.
+    overview_period: MonthlyPeriod,
     /// Feature groups the user folded in the sidebar.
     collapsed: HashSet<Feature>,
     /// How many times the sidebar was folded or unfolded since the window
@@ -175,6 +177,7 @@ impl Shell {
             session,
             page: Page::Overview(OverviewTab::Wishes),
             overview_tab: OverviewTab::Wishes,
+            overview_period: MonthlyPeriod::default(),
             collapsed: HashSet::new(),
             sidebar_toggles: 0,
             history,
@@ -267,7 +270,7 @@ impl Shell {
     /// back here as navigation.
     fn render_overview(&self, tab: OverviewTab, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity().downgrade();
-        let to_weapon = shell.clone();
+        let (to_weapon, to_period, to_details) = (shell.clone(), shell.clone(), shell.clone());
         let session = self.session.read(cx);
         let (account, summary) = (session.account(), session.summary(cx).cloned());
         let library = self.library.read(cx);
@@ -282,12 +285,30 @@ impl Shell {
             images: library.images(cx).clone(),
             manual_counting: library.settings(cx).manual_counting,
             busy: library.is_busy(),
+            period: self.overview_period,
             on_navigate: Rc::new(move |page, _, cx| {
                 shell.update(cx, |shell, cx| shell.navigate(page, cx)).ok();
             }),
             on_open_weapon: Rc::new(move |key, _, cx| {
                 to_weapon
                     .update(cx, |shell, cx| shell.open_weapon(key, cx))
+                    .ok();
+            }),
+            on_period: Rc::new(move |period, _, cx| {
+                to_period
+                    .update(cx, |shell, cx| {
+                        shell.overview_period = period;
+                        cx.notify();
+                    })
+                    .ok();
+            }),
+            // A banner type in detail: its history page, on its figures.
+            on_details: Rc::new(move |pool, _, cx| {
+                to_details
+                    .update(cx, |shell, cx| {
+                        shell.navigate(Page::Wishes(WishPage::History(pool)), cx);
+                        shell.show_history_tab(crate::HistoryTab::Stats, cx);
+                    })
                     .ok();
             }),
         }

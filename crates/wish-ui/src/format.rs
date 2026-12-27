@@ -135,6 +135,23 @@ pub fn weapon_type(english: &str) -> String {
     }
 }
 
+/// A kind of material, as the game's bag sorts them: "Talent materials".
+pub fn material_kind(kind: wish_core::planner::MaterialKind) -> String {
+    use wish_core::planner::MaterialKind;
+    match kind {
+        MaterialKind::MoraAndExp => t!("ui-kind-mora-exp"),
+        MaterialKind::Gems => t!("ui-kind-gems"),
+        MaterialKind::BossMaterials => t!("ui-kind-boss"),
+        MaterialKind::WeeklyMaterials => t!("ui-kind-weekly"),
+        MaterialKind::TalentBooks => t!("ui-kind-talent"),
+        MaterialKind::WeaponMaterials => t!("ui-kind-weapon"),
+        MaterialKind::CommonDrops => t!("ui-kind-common-drops"),
+        MaterialKind::EliteDrops => t!("ui-kind-elite-drops"),
+        MaterialKind::LocalSpecialties => t!("ui-kind-local-specialties"),
+        MaterialKind::Other => t!("ui-kind-other"),
+    }
+}
+
 /// A stat as the game names it, from the data's English: "CRIT Rate", or
 /// "Taux CRIT". One the app doesn't know comes as it is.
 pub fn stat(english: &str) -> String {
@@ -200,6 +217,20 @@ fn month_name(month: u32) -> String {
         10 => t!("ui-month-10"),
         11 => t!("ui-month-11"),
         _ => t!("ui-month-12"),
+    }
+}
+
+/// A day of the week, short: "Mon", "lun.".
+pub fn weekday(day: chrono::Weekday) -> String {
+    use chrono::Weekday;
+    match day {
+        Weekday::Mon => t!("ui-weekday-mon"),
+        Weekday::Tue => t!("ui-weekday-tue"),
+        Weekday::Wed => t!("ui-weekday-wed"),
+        Weekday::Thu => t!("ui-weekday-thu"),
+        Weekday::Fri => t!("ui-weekday-fri"),
+        Weekday::Sat => t!("ui-weekday-sat"),
+        Weekday::Sun => t!("ui-weekday-sun"),
     }
 }
 

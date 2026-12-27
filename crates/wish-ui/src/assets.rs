@@ -73,6 +73,8 @@ icons! {
     LayoutDashboard => "layout-dashboard",
     Minus => "minus",
     PanelLeft => "panel-left",
+    Pause => "pause",
+    Play => "play",
     Plus => "plus",
     RefreshCw => "refresh-cw",
     ScrollText => "scroll-text",

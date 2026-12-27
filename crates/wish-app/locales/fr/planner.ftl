@@ -59,6 +59,9 @@ planner-tip-crafted = { $tip } ; { $crafted } { $crafted ->
        *[other] fabriqués
     } à partir des niveaux inférieurs
 planner-tip-unknown = { $tip } (absent des données du jeu)
+# Un livre d’aptitude ou un matériau d’arme : les jours où son domaine le donne.
+planner-tip-domain = { $tip } · domaine les { $days }
+planner-tip-domain-today = { $tip } · domaine les { $days }, ouvert aujourd’hui
 
 ## Encore nécessaire
 
@@ -216,3 +219,21 @@ planner-pass-left = { $count ->
 planner-pass-reset = Remettre à 0
 planner-pass-reset-help = Remet le niveau à 0, comme le fait une nouvelle période.
 planner-pass-done = Terminé
+
+## Mettre une entrée en pause, la vue compacte, les interrupteurs d’« Encore nécessaire »
+
+planner-pause-tooltip = Mettre { $name } en pause : gardé dans le plan, hors de ce qu’il coûte
+planner-resume-tooltip = Reprendre { $name }
+planner-paused-note = En pause : hors d’« Encore nécessaire » et de la résine.
+planner-entries-paused = { $count ->
+        [one] { $count } entrée
+       *[other] { $count } entrées
+    } · { $paused } en pause
+planner-compact = Vue compacte
+planner-missing-only = Manquants uniquement
+planner-crafting = Fabriquer avec les tiers inférieurs
+planner-crafting-not-saved = La fabrication avec les tiers inférieurs n’a pas été enregistrée
+planner-all-covered = Votre inventaire couvre tout.
+# Le groupe d’« Encore nécessaire » des matériaux qu’une entrée personnalisée nomme, absents des données du jeu.
+planner-named-materials = Saisis à la main
+planner-talents-to = Toutes les aptitudes à

@@ -293,7 +293,7 @@ fn the_chronicle_travels_in_a_snapshot() {
     let records = original.chronicle(synced.account).unwrap();
 
     let exported = Snapshot::from_store(&original).unwrap();
-    assert_eq!(exported.version, 3);
+    assert_eq!(exported.version, wish_core::snapshot::VERSION);
     let read_back = Snapshot::from_json(&exported.to_json()).unwrap();
     assert_eq!(read_back, exported);
 

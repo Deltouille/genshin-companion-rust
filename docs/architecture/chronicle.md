@@ -119,5 +119,5 @@ id. HoYoLAB names the Diary's sources in English; the usual ones are translated,
 
 `crates/hoyolab/src/chronicle.rs` and `crates/wish-core/src/chronicle.rs` test the reading and the rules;
 `crates/wish-core/tests/chronicle.rs` a sync through a fake HoYoLAB, a period brought up to date then frozen, and a
-snapshot's round trip; `crates/wish-core/tests/formats.rs` the version 3 witness. `wishctl hoyolab-check` asks the
+snapshot's round trip; `crates/wish-core/tests/formats.rs` the version 3 witness (and 4's, which adds the plan's pauses). `wishctl hoyolab-check` asks the
 real HoYoLAB with the player's cookie (in their own terminal) and says whether each answer reads.

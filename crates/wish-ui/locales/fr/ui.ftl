@@ -59,6 +59,12 @@ ui-outcome-guaranteed = Garanti
 # Les données de la bannière ne collent pas au vœu : n'arrive jamais dans le jeu.
 ui-outcome-unexpected = Inattendu
 
+## La pity
+
+# Au survol du repère d’une jauge de pity.
+ui-soft-pity = À partir du vœu { $pity }, les chances d’un 5★ montent : ce sont les joueurs qui l’ont mesuré, le jeu dit seulement qu’elles augmentent.
+ui-pity-at = Pity { $pity }
+
 ## Guillemets, autour d’un nom donné par le joueur ou du nom d’un fichier
 
 ui-quoted = « { $text } »
@@ -123,3 +129,26 @@ ui-stat-electro-dmg = Bonus de DGT Électro
 ui-stat-dendro-dmg = Bonus de DGT Dendro
 ui-stat-cryo-dmg = Bonus de DGT Cryo
 ui-stat-geo-dmg = Bonus de DGT Géo
+
+## Les sortes de matériaux, comme le sac du jeu les range
+
+ui-kind-mora-exp = Moras et EXP
+ui-kind-gems = Gemmes d’élévation
+ui-kind-boss = Matériaux de boss
+ui-kind-weekly = Matériaux de boss hebdomadaires
+ui-kind-talent = Matériaux d’aptitude
+ui-kind-weapon = Matériaux d’élévation d’arme
+ui-kind-common-drops = Butins d’ennemis ordinaires
+ui-kind-elite-drops = Butins d’ennemis d’élite
+ui-kind-local-specialties = Spécialités locales
+ui-kind-other = Autres matériaux
+
+## Les jours de la semaine, en court
+
+ui-weekday-mon = lun.
+ui-weekday-tue = mar.
+ui-weekday-wed = mer.
+ui-weekday-thu = jeu.
+ui-weekday-fri = ven.
+ui-weekday-sat = sam.
+ui-weekday-sun = dim.

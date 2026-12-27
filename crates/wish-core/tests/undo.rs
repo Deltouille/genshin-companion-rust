@@ -113,6 +113,46 @@ fn undo_removes_what_an_import_added_and_nothing_else() {
 }
 
 #[test]
+fn the_last_import_leaves_out_undone_imports_and_counting_by_hand() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open_store(dir.path());
+    let accounts = |store: &Store| store.accounts().unwrap();
+    store.apply_import(sample_batch()).unwrap();
+    let main = accounts(&store)[0].clone();
+    assert!(store.last_import(main.id).unwrap().is_some());
+    store.apply_import(api_batch(&store)).unwrap();
+    let imports = store.recent_imports(10).unwrap();
+    let (game, paimon) = (&imports[0], &imports[1..]);
+    let paimon_main = paimon.iter().find(|i| i.account == main.id).unwrap();
+    assert_eq!(
+        store.last_import(main.id).unwrap().as_ref(),
+        Some(&game.imported_at)
+    );
+
+    // Wishes counted by hand are no import of the history.
+    let time = "2024-06-01 10:00:00".parse().unwrap();
+    store
+        .apply_import(wish_core::import::manual::three_stars(
+            Some(&main),
+            wish_core::model::Pool::Standard,
+            1,
+            time,
+        ))
+        .unwrap();
+    assert_eq!(
+        store.last_import(main.id).unwrap().as_ref(),
+        Some(&game.imported_at)
+    );
+
+    // Undone, the game's import gives way to the one before.
+    store.undo_import(game.id).unwrap();
+    assert_eq!(
+        store.last_import(main.id).unwrap().as_ref(),
+        Some(&paimon_main.imported_at)
+    );
+}
+
+#[test]
 fn links_survive_a_snapshot_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open_store(&dir.path().join("a"));

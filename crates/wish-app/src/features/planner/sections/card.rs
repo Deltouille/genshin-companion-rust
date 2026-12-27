@@ -1,7 +1,9 @@
 //! An entry's card: its picture, name and detail (the handle that moves the
-//! card), its edit and remove buttons, the sliders of its goal one above the
-//! other, its materials and its resin. A custom entry of earlier versions has
-//! no sliders.
+//! card), its pause, edit and remove buttons, the sliders of its goal one
+//! above the other with quick goals beside them, its materials and its
+//! resin. A custom entry of earlier versions has no sliders. Folded (the
+//! page's compact view), its goal on a line and its resin; paused, a line
+//! that says so instead of its materials.
 
 use std::rc::Rc;
 
@@ -15,15 +17,15 @@ use herogpui::theme::ActiveTheme as _;
 use wish_ui::Icon;
 use wish_ui::IconName;
 use wish_ui::StyledExt as _;
-use wish_ui::{PickerState, card, icon_button, menu_button, theme};
+use wish_ui::{PickerState, button, card, icon_button, menu_button, theme};
 use wish_ui::{Slider, SliderState};
 
 use super::super::controls::Move;
-use super::super::model::{EntryModel, PlannerModel, Portrait, talent_names};
+use super::super::model::{EntryModel, PlannerModel, Portrait, Ranges, talent_names};
 use super::super::resin;
 use super::drag::{CardPreview, DraggedEntry, droppable};
 use super::materials::grid;
-use super::{Actions, Look};
+use super::{Actions, Look, Preset};
 
 /// The sliders of an entry: its level, and a character's three talents.
 #[derive(Clone)]
@@ -53,24 +55,27 @@ impl RenderOnce for EntryCard {
         let entry = &self.model.entries[self.index];
         let id = entry.id();
         let scope = format!("entry-{id}");
-        let tiles = div()
-            .v_flex()
-            .gap_3()
-            .child(grid(
-                &scope,
-                &entry.materials,
-                &self.look,
-                &self.actions,
-                cx,
-            ))
-            .children(resin::entry_resin(
-                id,
-                &entry.resin,
-                &self.look.resin,
-                &self.look.images,
-                cx,
-            ))
-            .into_any_element();
+        let resin_line =
+            || resin::entry_resin(id, &entry.resin, &self.look.resin, &self.look.images, cx);
+        // Paused: a line that says so, in place of its materials and resin.
+        let tiles = if entry.paused {
+            paused_note(cx).into_any_element()
+        } else if self.look.compact {
+            div().v_flex().children(resin_line()).into_any_element()
+        } else {
+            div()
+                .v_flex()
+                .gap_3()
+                .child(grid(
+                    &scope,
+                    &entry.materials,
+                    &self.look,
+                    &self.actions,
+                    cx,
+                ))
+                .children(resin_line())
+                .into_any_element()
+        };
         let edit = entry.editable().then(|| {
             let edit = self.actions.edit.clone();
             icon_button(
@@ -87,8 +92,42 @@ impl RenderOnce for EntryCard {
         let card = match (&entry.ranges, &self.controls) {
             // The free-form entries of earlier versions: no sliders.
             (None, _) => card(cx).p_4().gap_4().child(header).child(tiles),
+            // Folded: the goal on a line.
+            (Some(goal), _) if self.look.compact => card(cx)
+                .p_4()
+                .gap_3()
+                .child(header)
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(goal_line(goal)),
+                )
+                .child(tiles),
             (Some(_), None) => return card(cx).p_4().child(header).into_any_element(),
             (Some(goal), Some(controls)) => {
+                let preset = |preset: Preset, label: String| {
+                    let apply = self.actions.preset.clone();
+                    let key = match preset {
+                        Preset::Level(level) => format!("{}-{}", level.level, level.phase),
+                        Preset::Talents(level) => format!("t{level}"),
+                    };
+                    button(SharedString::from(format!("preset-{id}-{key}")))
+                        .label(label)
+                        .small()
+                        .quiet(cx)
+                        .on_click(move |_, window, cx| apply(id, preset, window, cx))
+                };
+                // Quick goals for the level, among those it goes through.
+                let level_presets: Vec<_> = (goal.steps.iter())
+                    .filter(|level| matches!(level.level, 80 | 90) && level.cap() == 90)
+                    .map(|level| {
+                        preset(
+                            Preset::Level(*level),
+                            format!("{}/{}", level.level, level.cap()),
+                        )
+                    })
+                    .collect();
                 let level_row = slider_row(
                     &t!("planner-level"),
                     goal.level_text(),
@@ -96,7 +135,22 @@ impl RenderOnce for EntryCard {
                         .cursor_pointer()
                         .accessibility_label(t!("planner-level-of", name = entry.name.as_str())),
                     cx,
-                );
+                )
+                .child(div().h_flex().gap_1().children(level_presets));
+                // The three talents at once.
+                let talent_presets = (!goal.talents.is_empty()).then(|| {
+                    div()
+                        .h_flex()
+                        .gap_1()
+                        .text_sm()
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_color(theme.colors.muted)
+                                .child(t!("planner-talents-to")),
+                        )
+                        .children([8, 9, 10].map(|to| preset(Preset::Talents(to), to.to_string())))
+                });
                 let talent_rows = talent_names()
                     .into_iter()
                     .zip(&controls.talents)
@@ -130,7 +184,8 @@ impl RenderOnce for EntryCard {
                             .v_flex()
                             .gap_3()
                             .child(level_row)
-                            .children(talent_rows),
+                            .children(talent_rows)
+                            .children(talent_presets),
                     )
                     .child(tiles)
             }
@@ -206,6 +261,24 @@ fn entry_header(
                         .child(detail)
                 })),
         );
+    // Paused, it is left out of every count until resumed.
+    let pause = {
+        let (toggle, paused) = (actions.pause.clone(), entry.paused);
+        let (icon, tip) = if paused {
+            (
+                IconName::Play,
+                t!("planner-resume-tooltip", name = name.as_ref()),
+            )
+        } else {
+            (
+                IconName::Pause,
+                t!("planner-pause-tooltip", name = name.as_ref()),
+            )
+        };
+        icon_button(SharedString::from(format!("pause-plan-{id}")), icon, tip)
+            .quiet(cx)
+            .on_click(move |_, window, cx| toggle(id, !paused, window, cx))
+    };
     let remove = actions.remove.clone();
     let remove_name = name.to_string();
     div()
@@ -213,6 +286,7 @@ fn entry_header(
         .gap_1()
         .child(grip)
         .child(handle)
+        .child(pause)
         .children(edit)
         .child(
             icon_button(
@@ -223,6 +297,30 @@ fn entry_header(
             .quiet(cx)
             .on_click(move |_, window, cx| remove(id, remove_name.clone(), window, cx)),
         )
+}
+
+/// What a paused card shows in place of its materials.
+fn paused_note(cx: &App) -> Div {
+    let muted = cx.theme().colors.muted;
+    div()
+        .h_flex()
+        .gap_2()
+        .text_sm()
+        .text_color(muted)
+        .child(Icon::new(IconName::Pause).small().text_color(muted))
+        .child(div().flex_1().min_w_0().child(t!("planner-paused-note")))
+}
+
+/// A folded card's goal: "70/70 → 90/90 · 6 → 9 · 8 → 10 · 8 → 10".
+fn goal_line(goal: &Ranges) -> String {
+    std::iter::once(goal.level_text())
+        .chain(
+            goal.talents
+                .iter()
+                .map(|(from, to)| format!("{from} → {to}")),
+        )
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// A slider with its label and the range it shows.

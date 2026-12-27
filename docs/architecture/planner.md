@@ -28,6 +28,11 @@ game-data folder): characters with their ascension and talent costs, weapons wit
 by game id (rarity, kind, the domain that gives them and its days), the EXP tables. A cost naming a material it
 lacks is refused. It is written by `tools/extract-genshin-db.mjs` ([game-data.md](game-data.md)).
 
+A material's kind, as the game's bag sorts them (Mora and EXP, gems, boss and weekly boss materials, talent and
+weapon materials, common and elite drops, local specialties), is `MaterialKinds::of` (`planner/kinds.rs`): the
+costs tell boss from weekly and common from elite drops. A talent book or weapon material's domain days are
+`Material::days`; `game_day(now, server)` is the game's day on a server (it turns at 04:00 there).
+
 Game rules the data lacks are constants in `planner/mod.rs`: level caps, what books and ores give, 1 Mora per 5
 character EXP or 10 weapon EXP.
 
@@ -84,7 +89,11 @@ plan's total lack.
 
 - A tier short is **crafted 3 for 1** from the tiers below, after the entry's own needs of those tiers (the
   crafting Mora isn't counted). `Allocation::crafted` and `EntryShare::crafted` say how many, for the tiles' flask
-  badge.
+  badge. `allocate_crafting(…, Crafting::Off)` doesn't craft (the page's "Craft from lower tiers" switch,
+  `Settings::no_crafting`): each tier then lacks what the bag doesn't hold of it.
+- A **paused** entry (`Store::set_plan_entry_paused`, `plan_entries.paused`) stays in the plan and takes no part:
+  the page shares the bag out over the others (`PlannerModel::build` with `Counting::paused`), and its card says so
+  in place of its materials.
 - EXP books and ores count for their EXP (`EXP_BOOKS`, `EXP_ORES`: the smaller ones too).
 - `craft_families` / `craft_family` group the crafted series by kind with consecutive rarities: gems, talent
   books, enemy drops, weapon materials.
@@ -135,10 +144,10 @@ ignored) are a setting (`Settings::resin`).
 | `mod.rs` | `PlannerView`: the entity, its actions (add, move, remove, open a dialog), the layout (cards in up to four columns, each at least `CARD_REMS` wide) |
 | `controls.rs` | each entry's sliders (a level range, and a character's three talent ranges; while one is dragged the costs follow it, released it saves) and its move menu (the grip: to the start, one place earlier or later, to the end), the keyboard's way to reorder the plan |
 | `model.rs` | `PlannerModel::build`: the plan as the sliders show it, allocated (with the Battle Pass's rewards when they count), with each card's name, picture, tiles and tooltips, the resin, and what the pass brings (`PassModel`) |
-| `sections/still_needed.rs` | what the whole plan lacks, its resin by source, "Resin options…" |
-| `sections/card.rs`, `materials.rs` | an entry's card (header, sliders, tiles); a grid of material tiles |
+| `sections/still_needed.rs` | what the whole plan lacks, by kind, its resin by source, "Resin options…"; the switches "Missing only" (the view's) and "Craft from lower tiers" (a setting) |
+| `sections/card.rs`, `materials.rs` | an entry's card (header with its pause, sliders with quick goals: 80/90 and 90/90, every talent to 8, 9 or 10; tiles), folded to its goal on a line in the compact view, or paused; a grid of material tiles, or by kind, without what the bag covers when asked, a green dot on a domain's material open today (the tooltip says its days) |
 | `sections/drag.rs` | dragging a card by its picture and name onto another, whose place it takes: a copy follows the pointer, the card dims |
-| `add.rs` | "Add a character…" and "Add a weapon…": a dialog of cards (the user's choice over pickers), what the account owns first with its level and constellation or refinement, a character already planned faded, a click adds and closes |
+| `add.rs` | "Add a character…" and "Add a weapon…": a dialog of cards (the user's choice over pickers), what the account owns first with its level and constellation or refinement, a character already planned faded, weapons filtered by type and rarity, names on two lines (the whole one on hover), a click adds and closes |
 | `custom.rs` | the custom character or weapon dialog: kind, name, stars, a material per role (a searchable grid of the role's series, its "?" first, or a typed name) |
 | `inventory.rs` | clicking a material: how many the player has, a crafted series side by side, or the EXP books under Hero's Wit; what the plan needs, crafts and lacks of each, worked out again as they type; saved in one write |
 | `resin.rs` | the resin line on each card, and the options dialog |

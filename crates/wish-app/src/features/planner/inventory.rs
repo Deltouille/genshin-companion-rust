@@ -18,7 +18,9 @@ use gpui::{
     prelude::FluentBuilder as _, rems,
 };
 use herogpui::theme::ActiveTheme as _;
-use wish_core::planner::{Allocation, CustomItem, Inventory, MORA, PlanEntry, PlannerData};
+use wish_core::planner::{
+    Allocation, Crafting, CustomItem, Inventory, MORA, PlanEntry, PlannerData,
+};
 use wish_ui::StyledExt as _;
 use wish_ui::{InputEvent, InputState};
 
@@ -42,9 +44,12 @@ pub(super) struct Material {
 /// The plan the dialog shares the typed inventory out over.
 struct Plan {
     planner: Arc<PlannerData>,
+    /// Its entries but those the player paused, as the page counts.
     entries: Vec<PlanEntry>,
     /// What the player has, as saved.
     inventory: Inventory,
+    /// Whether a tier short is crafted from the tiers below, as the page does.
+    crafting: Crafting,
 }
 
 /// One material's fields.
@@ -174,7 +179,7 @@ impl InventoryForm {
                 inventory.set(&row.material.item, count);
             }
         }
-        self.plan.planner.allocate(&self.plan.entries, &inventory)
+        (self.plan.planner).allocate_crafting(&self.plan.entries, &inventory, self.plan.crafting)
     }
 
     /// The counts that changed, or `None` with the reason shown.
@@ -449,10 +454,18 @@ impl PlannerView {
     ) {
         let account = self.account(cx);
         let library = self.library.read(cx);
+        let paused = library.paused(account);
         let plan = Plan {
             planner: library.planner().clone(),
-            entries: self.live_plan(cx),
+            entries: (self.live_plan(cx).into_iter())
+                .filter(|entry| !paused.contains(&entry.id))
+                .collect(),
             inventory: library.inventory(account).clone(),
+            crafting: if library.settings(cx).no_crafting {
+                Crafting::Off
+            } else {
+                Crafting::On
+            },
         };
         let width = match materials.len() {
             0 | 1 => 26.,

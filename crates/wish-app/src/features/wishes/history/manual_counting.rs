@@ -24,7 +24,7 @@ use wish_ui::{
 };
 use wish_ui::{field, v_form};
 
-use super::{HistoryView, ManualAction, Mode};
+use super::{HistoryTab, HistoryView, ManualAction};
 use wish_ui::IconName;
 use wish_ui::format;
 
@@ -292,7 +292,7 @@ impl super::HistoryView {
                         this.on_manual(&ManualAction::AddItem(pool), window, cx)
                     })),
             )
-            .when(self.mode == Mode::Wishes, |this| {
+            .when(self.mode == HistoryTab::Wishes, |this| {
                 this.child(
                     button("manual-delete")
                         .quiet(cx)

@@ -3,6 +3,9 @@
 
 overview-title = Vue d’ensemble
 overview-uid = UID { $uid }
+# Sous le nom du compte : quand ses vœux ont été importés pour la dernière fois, du jeu ou d’un fichier.
+overview-uid-imported = UID { $uid } · dernier import le { $date }
+overview-imported = Dernier import le { $date }
 overview-no-wishes = Pas encore de vœux
 overview-no-wishes-help = Importez votre historique de vœux depuis le jeu, ou vos données paimon.moe : dans paimon.moe, ouvrez Settings et choisissez Export, ou téléchargez le fichier de sauvegarde depuis votre Google Drive. Importez les deux pour garder l’historique que paimon.moe a d’avant les six derniers mois du jeu.
 overview-no-wishes-manual = Ou ouvrez une bannière dans la barre latérale pour compter vos vœux à la main.
@@ -87,10 +90,16 @@ overview-won-lost = { $won } { $won ->
        *[other] perdus
     }
 overview-guaranteed = Garanti
-overview-guaranteed-at = Garanti à { $pity }
 overview-five-pity = Pity 5★
 overview-four-pity = Pity 4★
-overview-history = Historique de { $pool }
+# Le chevron de la carte d’un type de bannière : sa page d’historique, sur la vue par bannière.
+overview-details = { $pool } en détail
+# Après la pity 5★ en grand : sur le vœu qui en garantit un.
+overview-out-of = / { $cap }
+overview-pity-of = { $pity } / { $cap }
+overview-five-summary = { $count } · pity moyenne { $pity }
+overview-latest = Dernier
+overview-latest-five = { $name } · pity { $pity }
 overview-wish-count = { $count ->
         [one] { $count } vœu
        *[other] { $count } vœux
@@ -104,21 +113,16 @@ overview-unknown-items = { $count ->
        *[other] { $count } vœux contiennent
     } un objet que cette version ne connaît pas.
 overview-manual-counters = Compteurs saisis à la main dans paimon.moe.
-overview-total = Total
-overview-share = Part
-overview-average = Pity moy.
-overview-character = Personnage
-overview-weapon = Arme
-# Une ligne du tableau 5★/4★, sous sa rareté : les 50/50 (ou 75/25) gagnés.
-# Court, la colonne est étroite ; l’étiquette au-dessus dit 50/50 ou 75/25.
-overview-won-odds = Gagnés{ $odds ->
-       *[other] {""}
-    }
 overview-no-five = Pas encore de 5★.
-overview-every-five = Chaque 5★ et sa pity, le plus récent d’abord
-overview-pill-won = { $odds } gagné
-overview-pill-lost = { $odds } perdu
-overview-pill-guaranteed = garanti
+overview-latest-fives = Derniers 5★
+overview-see-all = Voir tout
+overview-pity = Pity { $pity }
+overview-all-fives = Tous les 5★
+overview-all-fives-help = { $count } × 5★, tous types de bannière confondus, le plus récent d’abord.
+overview-period-half-year = 6 mois
+overview-period-year = 1 an
+overview-period-all = Tout
+overview-no-wishes-in-period = Aucun vœu sur cette période.
 overview-per-month = Vœux par mois
 overview-one-month = { $count ->
         [one] Votre { $count } vœu a été fait
