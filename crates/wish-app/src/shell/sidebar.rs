@@ -10,20 +10,21 @@
 //! menu of its pages; the app's name is left out. Its width
 //! slides between the two in 200 ms, unless the system asks for less motion.
 //!
-//! Its own column rather than GPUI Kit's `Sidebar`, whose items are fixed
-//! 28 px rectangles: the entries are HeroUI's, 36 px high ([`NavItem`]s).
+//! Its own column, kept from before HeroGPUI: the entries are HeroUI Pro's,
+//! 36 px high ([`NavItem`]s), with the groups, the rail and its menus.
 
 use std::time::Duration;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::popover::{Popover, PopoverState};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
-use gpui_kit::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Context, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
-    div, ease_out_quint, prelude::FluentBuilder as _, px, rems,
+use gpui::{
+    Animation, AnimationExt as _, AnyElement, App, Context, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, Styled as _, div, ease_out_quint,
+    prelude::FluentBuilder as _, px, rems,
 };
+use herogpui::theme::ActiveTheme as _;
+use herogpui::{Popover, PopoverPlacement};
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::{Icon, IconName};
 use wish_ui::{NavGroup, NavItem, nav_button, nav_icon};
 
 use super::{ArchivePage, ChroniclePage, Feature, Page, RAIL_REMS, SIDEBAR_REMS, Shell, WishPage};
@@ -62,10 +63,10 @@ pub(super) fn feature_label(feature: Feature) -> SharedString {
 /// A feature's icon.
 pub(super) fn feature_icon(feature: Feature) -> Icon {
     match feature {
-        Feature::Wishes => Icon::new(gpui_kit::assets::IconName::Gem),
+        Feature::Wishes => Icon::new(wish_ui::IconName::Gem),
         Feature::Archive => Icon::new(IconName::BookOpen),
-        Feature::Planner => Icon::new(gpui_kit::assets::IconName::Calculator),
-        Feature::Chronicle => Icon::new(gpui_kit::assets::IconName::BookMarked),
+        Feature::Planner => Icon::new(wish_ui::IconName::Calculator),
+        Feature::Chronicle => Icon::new(wish_ui::IconName::BookMarked),
     }
 }
 
@@ -153,7 +154,7 @@ impl Shell {
             entry(
                 "imports",
                 Page::Imports,
-                Icon::new(gpui_kit::assets::IconName::Import),
+                Icon::new(wish_ui::IconName::Import),
                 cx,
             ),
             entry(
@@ -175,10 +176,10 @@ impl Shell {
             .h_flex()
             .justify_center()
             .rounded(px(6.))
-            .bg(theme.primary)
+            .bg(theme.colors.accent.color)
             .text_sm()
             .font_weight(FontWeight::BOLD)
-            .text_color(theme.primary_foreground)
+            .text_color(theme.colors.accent.foreground)
             .child("G");
         let brand = div()
             .h_flex()
@@ -198,7 +199,7 @@ impl Shell {
                         .min_w_0()
                         .text_sm()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.sidebar_foreground)
+                        .text_color(theme.colors.foreground)
                         .truncate()
                         .child(APP_TITLE),
                 )
@@ -248,10 +249,10 @@ impl Shell {
             .overflow_hidden()
             // HeroUI's default sidebar, set apart by a hairline at its right
             // edge (`sidebar.border`), on the surfaces' colour (`sidebar`).
-            .bg(theme.sidebar)
-            .text_color(theme.sidebar_foreground)
+            .bg(theme.colors.surface.background)
+            .text_color(theme.colors.foreground)
             .border_r_1()
-            .border_color(theme.sidebar_border)
+            .border_color(wish_ui::theme::palette(cx).sidebar_edge)
             .child(head)
             .child(
                 div()
@@ -313,12 +314,12 @@ impl Shell {
         let theme = cx.theme();
         let current = self.page.feature() == Some(feature);
         let (fill, text) = if current {
-            (theme.sidebar_primary, theme.sidebar_primary_foreground)
+            (theme.colors.default.color, theme.colors.default.foreground)
         } else {
-            (theme.transparent, theme.sidebar_foreground)
+            (gpui::transparent_black(), theme.colors.foreground)
         };
         let round = wish_ui::theme::inner_radius(cx);
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let icon_color = if current { text } else { muted };
         let label = feature_label(feature);
         let id = SharedString::from(format!("rail-{feature:?}"));
@@ -336,8 +337,8 @@ impl Shell {
             );
         let pages = self.feature_pages(feature, cx);
         let (shell, shown) = (cx.entity().downgrade(), self.page);
-        let menu = move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
-            let popover = cx.entity();
+        let open = self.open_menu.as_ref() == Some(&id);
+        let menu = {
             div()
                 .v_flex()
                 .gap_0p5()
@@ -352,13 +353,17 @@ impl Shell {
                         .child(label.clone()),
                 )
                 .children(pages.iter().map(|NavPage { id, label, page }| {
-                    let (page, shell, popover) = (*page, shell.clone(), popover.clone());
+                    let (page, shell) = (*page, shell.clone());
                     NavItem::nested(id.clone(), label.clone())
                         .unindented()
                         .active(shown == page)
-                        .on_click(move |_, window, cx| {
-                            shell.update(cx, |shell, cx| shell.navigate(page, cx)).ok();
-                            popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+                        .on_click(move |_, _, cx| {
+                            shell
+                                .update(cx, |shell, cx| {
+                                    shell.open_menu = None;
+                                    shell.navigate(page, cx);
+                                })
+                                .ok();
                         })
                 }))
         };
@@ -368,13 +373,18 @@ impl Shell {
             .rounded(round)
             .bg(fill)
             .child(
-                Popover::new(id)
-                    .anchor(Anchor::LeftCenter)
-                    .offset(gpui_kit::px(12.))
-                    .trigger(trigger)
-                    .p_1p5()
-                    .rounded(cx.theme().radius_lg)
-                    .content(menu),
+                Popover::new(trigger)
+                    .id(id.clone())
+                    .is_open(open)
+                    .on_open_change(cx.listener(move |this, open: &bool, _, cx| {
+                        this.open_menu = open.then(|| id.clone());
+                        cx.notify();
+                    }))
+                    .placement(PopoverPlacement::Right)
+                    .offset(px(12.))
+                    .padding(px(6.))
+                    .radius(wish_ui::theme::surface_radius(cx))
+                    .child(menu),
             )
             .into_any_element()
     }

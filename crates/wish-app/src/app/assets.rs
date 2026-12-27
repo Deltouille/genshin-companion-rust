@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use gpui_kit::{AssetSource, Result, SharedString};
+use gpui::{AssetSource, Result, SharedString};
 use wish_ui::UiAssets;
 
 /// The app's asset source; register it with `Application::with_assets`.

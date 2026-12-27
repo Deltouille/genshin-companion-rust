@@ -3,17 +3,16 @@
 //! and type, then each 5★ and 4★ with its best refinement, its copies and
 //! who holds them. A weapon opens its archive page.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, ClickEvent, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::collection::{Collection, OwnedWeaponStats, OwnedWeaponSummary, Tally};
 use wish_core::model::Rarity;
 use wish_core::planner::PlannerData;
+use wish_ui::StyledExt as _;
 use wish_ui::{MaterialTile, big_number, button, format, stat, stat_tile, theme};
 
 use super::wishes::figures;
@@ -59,8 +58,8 @@ pub(super) fn weapons_tab(
         );
     }
     let room = card_room(window, cx);
-    let colors = cx.theme();
-    let (foreground, muted) = (colors.foreground, colors.muted_foreground);
+    let colors = &cx.theme().colors;
+    let (foreground, muted) = (colors.foreground, colors.muted);
     let count = |n: usize| format::count(n as u64);
     let of = |tally: Tally| t!("overview-of", total = tally.total);
 
@@ -181,9 +180,9 @@ fn entry(
         .gap_3()
         .p_2()
         .rounded(wish_ui::theme::inner_radius(cx))
-        .bg(theme.muted)
+        .bg(theme.colors.default.color)
         .cursor_pointer()
-        .hover(|this| this.bg(theme.accent))
+        .hover(|this| this.bg(wish_ui::theme::palette(cx).hover))
         .on_click(open)
         .child(MaterialTile::bare(icon, weapon.rarity))
         .child(
@@ -200,7 +199,7 @@ fn entry(
                 .child(
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .truncate()
                         .child(detail),
                 ),

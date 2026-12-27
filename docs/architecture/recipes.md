@@ -74,8 +74,8 @@ pages or `CLAUDE.md` if a sentence there became wrong.
 
 ## An icon
 
-Only the kit's `default-icons.txt` icons are bundled. Add a Lucide icon to `icon_assets!` in
-`crates/wish-ui/src/assets.rs` and use it as `gpui_kit::assets::IconName::…`.
+Copy the Lucide SVG into `crates/wish-ui/icons/` and name it in `icons!` in `crates/wish-ui/src/assets.rs`; use it
+as `wish_ui::IconName::…` (`every_icon_is_served` checks it is served).
 
 ## A dependency
 
@@ -83,7 +83,8 @@ One used by several crates goes in the workspace's `[workspace.dependencies]` (o
 adding its features with `{ workspace = true, features = [...] }`.
 
 1. Its licence must be GPLv3-compatible ([ci-release.md](ci-release.md)).
-2. Never `gpui` itself: `gpui-kit` brings its own.
+2. `gpui` only at the version `herogpui` pins (the workspace lists it for `#[derive(IntoElement)]`): two GPUIs in one
+   build don't interoperate. Raise `herogpui` and `gpui` together.
 3. Run `tools/third-party-licenses.sh` and commit `crates/wish-app/licenses/THIRD-PARTY-LICENSES.txt`.
 
 ## Game data

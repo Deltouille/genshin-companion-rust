@@ -1,19 +1,19 @@
 //! The banner view: the 5★ history, then one card per banner.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
     ParentElement as _, Pixels, SharedString, Styled as _, StyledImage as _, Window, div, img,
     prelude::FluentBuilder as _, relative, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::data::Banner;
 use wish_core::engine::{PoolAnalysis, Pull};
 use wish_core::model::Rarity;
+use wish_ui::StyledExt as _;
 
 use crate::app::images::Images;
-use gpui_kit::Context;
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui::Context;
+use wish_ui::ScrollExt as _;
 use wish_ui::outcome_badge;
 use wish_ui::{card, card_title, item_tile, stat_label};
 use wish_ui::{format, theme};
@@ -69,7 +69,7 @@ pub(super) fn five_star_history(
                     .flex_1()
                     .h_2()
                     .rounded_full()
-                    .bg(theme.muted)
+                    .bg(theme.colors.default.color)
                     .child(div().h_full().w(relative(fraction)).rounded_full().bg(gold)),
             )
             .child(
@@ -92,7 +92,7 @@ pub(super) fn five_star_history(
                     .w_24()
                     .flex_shrink_0()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(format::date(&pull.wish.time.naive())),
             )
     });
@@ -145,18 +145,18 @@ pub(super) fn banner_card(
             // `img` would otherwise keep the picture's own ratio.
             .aspect_ratio(2.)
             .object_fit(ObjectFit::Cover)
-            .rounded(theme.radius)
+            .rounded(theme.layout.field_radius)
             .into_any_element(),
         None => div()
             .w(art_width)
             .h(art_height)
-            .rounded(theme.radius)
-            .bg(theme.muted)
+            .rounded(theme.layout.field_radius)
+            .bg(theme.colors.default.color)
             .flex()
             .items_center()
             .justify_center()
             .text_sm()
-            .text_color(theme.muted_foreground)
+            .text_color(theme.colors.muted)
             .child(banner.short_name.clone())
             .into_any_element(),
     };
@@ -240,17 +240,12 @@ pub(super) fn banner_card(
                                     this.child(
                                         div()
                                             .text_sm()
-                                            .text_color(theme.muted_foreground)
+                                            .text_color(theme.colors.muted)
                                             .child(version),
                                     )
                                 }),
                         )
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(theme.muted_foreground)
-                                .child(dates),
-                        ),
+                        .child(div().text_sm().text_color(theme.colors.muted).child(dates)),
                 )
                 .child(
                     div()
@@ -266,7 +261,7 @@ pub(super) fn banner_card(
                     this.child(
                         div()
                             .text_sm()
-                            .text_color(theme.muted_foreground)
+                            .text_color(theme.colors.muted)
                             .child(t!("history-no-five-on-banner")),
                     )
                 })),

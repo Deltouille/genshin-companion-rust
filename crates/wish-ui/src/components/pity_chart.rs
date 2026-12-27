@@ -1,9 +1,9 @@
 //! The pity of each 5★ in time order, as a line of dots with the average
 //! dashed; the Overview and the wish history share it.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::chart::LineChart;
-use gpui_kit::{App, Div, ParentElement as _, SharedString, Styled as _, div};
+use crate::chart::LineChart;
+use gpui::{App, Div, ParentElement as _, SharedString, Styled as _, div};
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::Rarity;
 
 use super::{card, card_title};
@@ -30,7 +30,7 @@ pub fn pity_chart(points: Vec<PityPoint>, top: u32, cx: &App) -> Div {
         div()
             .flex_none()
             .text_sm()
-            .text_color(theme.muted_foreground)
+            .text_color(theme.colors.muted)
             .child(match average {
                 Some(average) if points.len() > 1 => {
                     t!("ui-pity-average", average = format::number(average))
@@ -42,14 +42,14 @@ pub fn pity_chart(points: Vec<PityPoint>, top: u32, cx: &App) -> Div {
     if let [only] = points.as_slice() {
         return frame.child(
             div()
-                .text_color(theme.muted_foreground)
+                .text_color(theme.colors.muted)
                 .child(t!("ui-pity-one", pity = only.pity)),
         );
     }
     if points.is_empty() {
         return frame.child(
             div()
-                .text_color(theme.muted_foreground)
+                .text_color(theme.colors.muted)
                 .child(t!("ui-pity-none")),
         );
     }

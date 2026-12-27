@@ -4,23 +4,22 @@
 //! at once; a character holds one weapon, so giving it a copy takes it from
 //! the copy it held.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, IntoElement,
     ParentElement as _, SharedString, Styled as _, Subscription, Task, Window, div, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::collection::{MAX_REFINEMENT, OwnedWeapon};
 use wish_core::model::{AccountId, Rarity};
 use wish_core::planner::{Level, Weapon};
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 
 use super::super::level_options;
 use super::WeaponsView;
 use super::model::copy_groups;
 use crate::app::notices::{report, report_outcome};
-use wish_ui::ButtonExt as _;
 use wish_ui::{
     PickerEvent, PickerItem, PickerState, Segmented, button, card, card_title, confirm_destructive,
     icon_button, picker,
@@ -230,7 +229,7 @@ impl WeaponsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
-        let (muted, border) = (theme.muted_foreground, theme.border);
+        let (muted, border) = (theme.colors.muted, theme.colors.border);
         let gold = wish_ui::theme::rarity(Rarity::Five, cx);
         let copies = self.copies_of(&weapon.key, cx);
         let add = button("add-copy")
@@ -386,7 +385,7 @@ fn field(label: &str, control: impl IntoElement, cx: &App) -> Div {
         .child(
             div()
                 .text_sm()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.theme().colors.muted)
                 .child(label.to_owned()),
         )
         .child(control)

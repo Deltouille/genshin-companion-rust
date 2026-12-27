@@ -1,9 +1,8 @@
 //! Messages about work done in the background ("Backup saved.", "Couldn’t
 //! export: …"), shown as snackbars under the page (HeroUI's toasts).
 //!
-//! GPUI Kit's toasts sit at the top right, over the pages' own buttons, and
-//! show their close button only on hover, in a colour that can't be changed.
-//! So the app keeps its own:
+//! HeroGPUI's toasts need a viewport the page owns; the app keeps its own,
+//! from before it, under the page:
 //! [`Notices`], one per window, which the shell draws above everything (the
 //! dialogs too), and [`notify`] to show one from anywhere.
 //!
@@ -18,11 +17,11 @@
 use std::fmt::Display;
 use std::time::Duration;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::{
+use gpui::{
     App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Task, Window, div, rems,
 };
+use wish_ui::StyledExt as _;
 
 /// What went right or wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,7 +222,7 @@ mod tests {
     use std::sync::Arc;
 
     use anyhow::anyhow;
-    use gpui_kit::{HeadlessAppContext, NoopTextSystem};
+    use gpui::{HeadlessAppContext, NoopTextSystem};
 
     #[test]
     fn a_task_s_outcome_is_told_as_what_then_why() {

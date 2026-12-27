@@ -242,7 +242,7 @@ impl CharacterStats {
     /// burst) over the owned characters; `None` when there are none.
     pub fn average_talent(&self, slot: usize) -> Option<f64> {
         let total = *self.talent_totals.get(slot)?;
-        (self.all.owned > 0).then(|| total as f64 / self.all.owned as f64)
+        (self.all.owned > 0).then_some(total as f64 / self.all.owned as f64)
     }
 
     /// How many of the materials of `role` (talent books, weekly boss

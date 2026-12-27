@@ -7,19 +7,18 @@
 
 use std::sync::LazyLock;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::link::Link;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::{
+use gpui::{
     App, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
     UniformListScrollHandle, Window, div, rems, uniform_list,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::Link;
+use wish_ui::StyledExt as _;
 
 use wish_ui::{PageFrame, button, card, dialog_close_footer};
 
-/// The licence of every crate the app is built with, then those of the
-/// Lucide icons and the Inter font (`tools/third-party-licenses.sh`). Every
+/// The licence of every crate the app is built with, then HeroGPUI's notice
+/// and the licences of the Lucide icons and the Inter font (`tools/third-party-licenses.sh`). Every
 /// release archive holds the same file.
 const THIRD_PARTY_LICENSES: &str = include_str!("../../../licenses/THIRD-PARTY-LICENSES.txt");
 
@@ -51,10 +50,10 @@ impl RenderOnce for Credits {
             div()
                 .p_4()
                 .rounded(wish_ui::theme::inner_radius(cx))
-                .bg(theme.muted)
+                .bg(theme.colors.default.color)
                 .text_xs()
-                .font_family(theme.mono_font_family.clone())
-                .text_color(theme.muted_foreground)
+                .font_family(wish_ui::theme::MONO_FONT)
+                .text_color(theme.colors.muted)
                 .child(text.trim().to_owned())
         };
 
@@ -100,7 +99,11 @@ impl RenderOnce for Credits {
                 ("UIGF", t!("credits-uigf"), "https://uigf.org"),
                 ("Inter", t!("credits-font"), "https://rsms.me/inter/"),
                 ("Lucide", t!("credits-lucide"), "https://lucide.dev"),
-                ("GPUI Kit", t!("credits-gpui-kit"), "https://gpui-kit.com"),
+                (
+                    "HeroGPUI",
+                    t!("credits-herogpui"),
+                    "https://github.com/Porabuild/HeroGPUI",
+                ),
             ]
             .map(|(name, what, url)| {
                 div()
@@ -113,12 +116,7 @@ impl RenderOnce for Credits {
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
                             .child(link(name, url)),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(what),
-                    )
+                    .child(div().text_sm().text_color(theme.colors.muted).child(what))
             }),
         );
 
@@ -133,12 +131,7 @@ impl RenderOnce for Credits {
             .p_4()
             .gap_3()
             .child(div().child(t!("credits-components")))
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(used),
-            )
+            .child(div().text_sm().text_color(theme.colors.muted).child(used))
             .child(
                 // A row, so the button keeps its own width.
                 div().h_flex().child(
@@ -179,7 +172,7 @@ pub(crate) fn open_licenses(window: &mut Window, cx: &mut App) {
     let scroll = UniformListScrollHandle::new();
     wish_ui::open_dialog(window, cx, move |dialog, window, cx| {
         let theme = cx.theme();
-        let (mono, color) = (theme.mono_font_family.clone(), theme.foreground);
+        let (mono, color) = (wish_ui::theme::MONO_FONT, theme.colors.foreground);
         let rem = window.rem_size();
         let lines = uniform_list(
             "third-party-licenses",
@@ -190,7 +183,7 @@ pub(crate) fn open_licenses(window: &mut Window, cx: &mut App) {
                         div()
                             .h(rem * 1.25)
                             .text_xs()
-                            .font_family(mono.clone())
+                            .font_family(mono)
                             .text_color(color)
                             .whitespace_nowrap()
                             .child(LICENSE_LINES[ix].clone())
@@ -209,9 +202,12 @@ pub(crate) fn open_licenses(window: &mut Window, cx: &mut App) {
                     .h(rem * 32.)
                     .p_3()
                     .rounded(wish_ui::theme::inner_radius(cx))
-                    .bg(theme.muted)
+                    .bg(theme.colors.default.color)
                     .child(lines)
-                    .vertical_scrollbar(&scroll),
+                    .child(herogpui::Scrollbar::new(
+                        "licences-scrollbar",
+                        scroll.0.borrow().base_handle.clone(),
+                    )),
             )
             .footer(dialog_close_footer(t!("app-close")))
     });
@@ -245,7 +241,7 @@ fn section(
     text: String,
     link_to: Option<(&'static str, &'static str)>,
     cx: &App,
-) -> gpui_kit::Div {
+) -> gpui::Div {
     card(cx)
         .p_4()
         .gap_3()
@@ -270,7 +266,7 @@ fn group_title(title: String, cx: &App) -> impl IntoElement {
         .px_1()
         .text_sm()
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.theme().colors.muted)
         .child(title)
 }
 
@@ -303,6 +299,7 @@ mod tests {
             "Apache License",
             "Lucide icons",
             "Inter font",
+            "HeroGPUI's NOTICE",
         ] {
             assert!(THIRD_PARTY_LICENSES.contains(part), "{part}");
         }

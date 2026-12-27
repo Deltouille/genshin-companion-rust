@@ -3,17 +3,16 @@
 //! with its progress.
 
 use crate::app::notices::report;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::progress::Progress;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{Context, Div, ParentElement as _, Styled as _, Window, div};
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{Context, Div, ParentElement as _, Styled as _, Window, div};
 use wish_core::images::Collection;
 
 use super::{SettingsPage, group, help, row};
 use crate::app::library::DownloadState;
-use wish_ui::{ButtonExt as _, button, confirm_destructive, format};
+use wish_ui::{button, confirm_destructive, format};
 
 impl SettingsPage {
     pub(super) fn images_group(&mut self, cx: &mut Context<Self>) -> Div {
@@ -54,11 +53,15 @@ impl SettingsPage {
                     )
                 };
                 let share = download.done as f32 / download.total.max(1) as f32;
-                div().v_flex().gap_2().child(help(shown, cx)).child(
-                    Progress::new("image-download-progress")
-                        .value(share * 100.)
-                        .accessibility_label(t!("settings-images-progress")),
-                )
+                div()
+                    .v_flex()
+                    .gap_2()
+                    .child(help(shown, cx))
+                    .child(wish_ui::progress(
+                        "image-download-progress",
+                        share * 100.,
+                        t!("settings-images-progress"),
+                    ))
             }
             other => {
                 let outcome = other.as_ref().and_then(|download| {
@@ -92,7 +95,8 @@ impl SettingsPage {
                     .gap_0p5()
                     .child(help(t!("settings-images-offline-help"), cx))
                     .children(outcome.map(|(text, problem)| {
-                        help(text, cx).when(problem, |this| this.text_color(theme.danger))
+                        help(text, cx)
+                            .when(problem, |this| this.text_color(theme.colors.danger.color))
                     }))
             }
         };

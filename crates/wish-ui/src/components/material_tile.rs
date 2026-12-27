@@ -1,14 +1,15 @@
 //! A material on its rarity tile with a count: the planner's costs and the
 //! inventory.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::Icon;
+use crate::IconName;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, FontWeight, ImageSource, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, Window, div, img, px, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 
 use crate::{format, theme};
 
@@ -65,7 +66,8 @@ impl MaterialTile {
 
 impl RenderOnce for MaterialTile {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let colors = cx.theme();
+        let radius = crate::theme::radius(cx);
+        let foreground = cx.theme().colors.foreground;
         let picture = match self.icon {
             Some(icon) => img(icon).size_full().into_any_element(),
             None => div()
@@ -75,7 +77,7 @@ impl RenderOnce for MaterialTile {
                 .justify_center()
                 .text_2xl()
                 .font_weight(FontWeight::BOLD)
-                .text_color(colors.foreground.opacity(0.6))
+                .text_color(foreground.opacity(0.6))
                 .child("?")
                 .into_any_element(),
         };
@@ -85,15 +87,15 @@ impl RenderOnce for MaterialTile {
         let tile = div()
             .v_flex()
             .w(rems(3.5))
-            .rounded(colors.radius)
+            .rounded(radius)
             .overflow_hidden()
             .when(self.label.is_some(), |this| this.bg(strip))
             .child(
                 div()
                     .size(rems(3.5))
                     // Clipping is rectangular: the tile rounds its own corners.
-                    .rounded_t(colors.radius)
-                    .when(self.label.is_none(), |this| this.rounded_b(colors.radius))
+                    .rounded_t(radius)
+                    .when(self.label.is_none(), |this| this.rounded_b(radius))
                     .bg(theme::stars_tile(self.stars, cx))
                     .child(picture),
             )
@@ -120,7 +122,7 @@ impl RenderOnce for MaterialTile {
                 .h_flex()
                 .gap(px(2.))
                 .px(px(4.))
-                .rounded(colors.radius)
+                .rounded(radius)
                 .bg(strip)
                 .text_color(strip_text)
                 .text_xs()

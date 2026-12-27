@@ -107,7 +107,7 @@ The pages (`crates/wish-app/src/features/archive/`) are three entities with the 
 | --- | --- |
 | Characters | the account's characters first (level and constellation, ☆, ×), the others faded with +; filters (element, weapon, rarity, owned, favourites), sort and its direction; a character's page: the hero banner (the art over its blurred backdrop), "My character", stats at the slider's level and what reaching it costs, ascension, talents at the talent slider with their cost, constellations; "Add to the planner" |
 | Weapons | the same for weapons, a card showing the best refinement and the copies ("R3 · ×2"); a weapon's page with "My copies" (one row per group of copies alike: same level, refinement, holder and favourite), stats at the level slider, the passive at the refinement; each copies row edits its first copy (level over `Level::weapon_steps`, refinement, "Held by" among the owned characters of that weapon type, favourite, "Remove one" after asking), its pickers (`CopyControls`) kept in step with the stored copies (`sync_copies`) |
-| Resources (the user's ask on 2026-11-17) | every material of the game data (placeholders apart) in sections as the game's bag sorts them, with the account's count; a search and "Owned only"; a click opens the planner's inventory dialog |
+| Resources (the user's ask on 2026-11-17) | every material of the game data (placeholders apart) in sections as the game's bag sorts them, with the account's count; a search and "Owned only"; a click opens the planner's inventory dialog over the page, the counts alone |
 
 Resources tells boss from weekly boss materials, and common from elite drops, by the planner's roles
 (`PlannerData::families`), since the game files each pair under one kind. A kind it doesn't know goes to "Other",
@@ -115,4 +115,5 @@ which a test keeps empty.
 
 Shared by the three: `filters.rs` (the filter bar, after genshinlist.vercel.app's: a search, "Filter" opening the
 app's own drawer, "Sort by", the direction button, chips for the filters on) and `shared.rs` (`item_card`, the list
-card of all three pages; the hero banner, facts, level badge, stats table).
+card of all three pages; the hero banner, facts, level badge, stats table), and `card_rows.rs` (`CardRows`: the
+cards in rows, only those near the window built).

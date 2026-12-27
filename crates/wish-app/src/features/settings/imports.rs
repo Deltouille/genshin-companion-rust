@@ -2,13 +2,13 @@
 //! confirming.
 
 use crate::app::notices::report_outcome;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{AnyElement, Context, Div, ParentElement as _, SharedString, Window, div};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{AnyElement, Context, Div, ParentElement as _, SharedString, Window, div};
 
 use wish_core::import::{ImportRecord, ImportSource};
 
 use super::{SettingsPage, group, help, row};
-use wish_ui::{ButtonExt as _, button, confirm_destructive, format};
+use wish_ui::{button, confirm_destructive, format};
 
 impl SettingsPage {
     /// The latest imports, newest first, each with Undo while it has

@@ -1,10 +1,10 @@
 //! The chart of wishes per month, all banner types together.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::chart::AreaChart;
-use gpui_kit::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div};
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::Rarity;
 use wish_core::stats::MonthStats;
+use wish_ui::chart::AreaChart;
 
 use wish_ui::{card, card_title, format, legend, theme};
 
@@ -45,7 +45,7 @@ pub(super) fn monthly_chart(months: &[MonthStats], cx: &App) -> impl IntoElement
             .gap_3()
             .p_4()
             .child(card_title(t!("overview-per-month"), cx))
-            .child(div().text_color(cx.theme().muted_foreground).child(t!(
+            .child(div().text_color(cx.theme().colors.muted).child(t!(
                 "overview-one-month",
                 count = only.total,
                 month = date,

@@ -6,24 +6,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::radio::RadioGroup;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _};
-use gpui_kit::{
+use gpui::{
     AnyElement, AppContext as _, Context, Entity, EventEmitter, FontWeight, IntoElement,
     ParentElement as _, PathPromptOptions, Render, SharedString, Styled as _, Subscription, Task,
     Window, div, prelude::FluentBuilder as _,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::import::ImportReport;
 use wish_core::import::api::GachaLink;
 use wish_core::import::api_plan::{ApiPlan, Target};
+use wish_ui::Button;
+use wish_ui::RadioGroup;
+use wish_ui::StyledExt as _;
+use wish_ui::{Icon, IconName, WindowExt as _};
+use wish_ui::{InputEvent, InputState};
 
 use crate::app::library::{FetchControl, Library, is_cancelled};
 use crate::app::notices::report;
-use wish_ui::{ButtonExt as _, button, format, input};
+use wish_ui::{button, format, input};
 
 /// What the game import tells its owner: an import was applied, with what it
 /// did.
@@ -65,12 +65,11 @@ impl GameImport {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("https://…"));
         let subscriptions = vec![
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.fetch(window, cx),
+                InputEvent::PressEnter => this.fetch(window, cx),
                 InputEvent::Change => {
                     this.note = None;
                     cx.notify();
                 }
-                _ => {}
             }),
         ];
         Self {
@@ -153,7 +152,7 @@ impl GameImport {
             return;
         }
         let text = self.input.read(cx).value();
-        let link = match GachaLink::parse(&text) {
+        let link = match GachaLink::parse(text) {
             Ok(link) => link,
             Err(err) => {
                 self.note = Some(Note {
@@ -248,7 +247,7 @@ impl GameImport {
             .child(
                 div()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(t!("import-game-help")),
             )
             .child(
@@ -279,9 +278,9 @@ impl GameImport {
                     div()
                         .text_sm()
                         .text_color(if note.is_error {
-                            theme.danger
+                            theme.colors.danger.color
                         } else {
-                            theme.muted_foreground
+                            theme.colors.muted
                         })
                         .child(note.text.clone()),
                 )
@@ -320,17 +319,18 @@ impl GameImport {
         div()
             .v_flex()
             .gap_3()
-            .child(div().h_flex().gap_2().child(Spinner::new()).child(status))
             .child(
                 div()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(count),
+                    .h_flex()
+                    .gap_2()
+                    .child(wish_ui::spinner())
+                    .child(status),
             )
+            .child(div().text_sm().text_color(theme.colors.muted).child(count))
             .child(
                 div()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(t!("import-pace")),
             )
             .child(
@@ -416,7 +416,7 @@ impl GameImport {
                 this.child(
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .child(t!("import-linked", count = target.linked)),
                 )
             })
@@ -428,7 +428,7 @@ impl GameImport {
                     .child(
                         Icon::new(IconName::TriangleAlert)
                             .small()
-                            .text_color(theme.warning),
+                            .text_color(theme.colors.warning.color),
                     )
                     .child(warning.clone())
             }))
@@ -493,7 +493,7 @@ impl Drop for GameImport {
     }
 }
 
-fn footer() -> gpui_kit::Div {
+fn footer() -> gpui::Div {
     div().h_flex().justify_end().gap_2().pt_2()
 }
 

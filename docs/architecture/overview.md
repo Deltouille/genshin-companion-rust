@@ -1,7 +1,7 @@
 # Overview
 
-Genshin Companion is a desktop app for Genshin Impact players, in Rust with [GPUI](https://www.gpui.rs) through
-GPUI Kit. It began as a rewrite of paimon.moe's wish counter, whose browser storage loses data, and now also has a
+Genshin Companion is a desktop app for Genshin Impact players, in Rust with [GPUI](https://www.gpui.rs) and
+HeroGPUI (HeroUI v3's components on GPUI). It began as a rewrite of paimon.moe's wish counter, whose browser storage loses data, and now also has a
 character, weapon and material archive, an ascension planner and a chronicle of what HoYoLAB forgets. **The point of the project is that the player's
 data, the wish history first, is never lost**: every rule in [storage.md](storage.md) follows from it.
 
@@ -13,7 +13,7 @@ graph TD
     ui["wish-ui<br/><i>the design system</i>"]
     core["wish-core<br/><i>model, engine, planner, storage, imports</i>"]
     hoyolab["hoyolab<br/><i>a small HoYoLAB client</i>"]
-    kit["gpui-kit<br/><i>GPUI + components</i>"]
+    kit["herogpui<br/><i>GPUI + HeroUI's components</i>"]
     app --> ui
     app --> core
     ui --> core

@@ -8,19 +8,19 @@
 
 use std::rc::Rc;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, ClickEvent, Div, Entity, FocusHandle, FontWeight, ImageSource, IntoElement,
     ParentElement as _, SharedString, Styled as _, Window, div, img, rems,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::Button;
+use wish_ui::Icon;
+use wish_ui::IconName;
+use wish_ui::InputState;
+use wish_ui::StyledExt as _;
 
 use super::Sort;
-use wish_ui::ButtonExt as _;
 use wish_ui::{Drawer, DrawerState, PickerItem, PickerState, button, icon_button, input, picker};
 
 /// What a filter or the bar does when clicked.
@@ -108,7 +108,7 @@ pub(super) fn filter_bar(
     .on_click(reverse);
     let chips = on.iter().enumerate().map(|(ix, option)| {
         let toggle = option.toggle.clone();
-        Button::new(("active-filter", ix))
+        wish_ui::button(("active-filter", ix))
             .small()
             .h_8()
             .px_3()
@@ -169,7 +169,7 @@ pub(super) fn filter_drawer(
                 div()
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(group.title),
             )
             .child(
@@ -215,19 +215,22 @@ fn filter_button(option: FilterOption, cx: &App) -> Button {
         on,
         toggle,
     } = option;
-    Button::new(SharedString::from(format!("filter-{label}")))
+    wish_ui::button(SharedString::from(format!("filter-{label}")))
         .quiet(cx)
+        // As wide as its column, so the two columns line up.
+        .full_width()
         .h_8()
         .px_3()
         .border_2()
         .cursor_pointer()
         .map(|this| {
             if on {
-                this.bg(theme.primary)
-                    .border_color(theme.primary)
-                    .text_color(theme.primary_foreground)
+                this.bg(theme.colors.accent.color)
+                    .border_color(theme.colors.accent.color)
+                    .text_color(theme.colors.accent.foreground)
             } else {
-                this.border_color(theme.border).text_color(theme.foreground)
+                this.border_color(theme.colors.border)
+                    .text_color(theme.colors.foreground)
             }
         })
         .accessibility_label(if on {
@@ -258,7 +261,7 @@ fn filter_button(option: FilterOption, cx: &App) -> Button {
                     this.child(
                         Icon::new(IconName::Check)
                             .size_4()
-                            .text_color(theme.primary_foreground),
+                            .text_color(theme.colors.accent.foreground),
                     )
                 }),
         )

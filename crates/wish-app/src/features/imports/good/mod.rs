@@ -6,17 +6,16 @@
 
 mod model;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _};
-use gpui_kit::{
+use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, PathPromptOptions, Render, SharedString, Styled as _, Task, Window, div,
     prelude::FluentBuilder as _, rems,
 };
-use wish_ui::{ButtonExt as _, button, format};
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::{Icon, IconName, WindowExt as _};
+use wish_ui::{button, format};
 
 use crate::app::library::{GoodPreview, GoodSource, Library};
 use crate::app::{Notice, Session, notify};
@@ -158,7 +157,7 @@ impl GoodImport {
 
     fn render_choose(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let intro = match self.account_label(cx) {
             Some(label) => t!("good-intro", account = format::quoted(&label)),
             None => t!("good-intro-new"),
@@ -179,7 +178,12 @@ impl GoodImport {
             )
             .child(div().text_xs().text_color(muted).child(t!("good-safe")))
             .when_some(self.note.clone(), |this, note| {
-                this.child(div().text_sm().text_color(theme.danger).child(note))
+                this.child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.colors.danger.color)
+                        .child(note),
+                )
             })
             .child(
                 footer()
@@ -209,7 +213,7 @@ impl GoodImport {
 
     fn render_preview(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let library = self.library.read(cx);
         let (busy, planner) = (library.is_busy(), library.planner().clone());
         let Step::Preview(preview) = &self.step else {
@@ -253,7 +257,7 @@ impl GoodImport {
                         .max_h(rems(20.))
                         .overflow_y_scrollbar()
                         .rounded(wish_ui::theme::inner_radius(cx))
-                        .bg(theme.muted)
+                        .bg(theme.colors.default.color)
                         .child(div().v_flex().gap_3().p_3().text_sm().children(sections)),
                 )
             })
@@ -338,7 +342,7 @@ impl Render for GoodImport {
             Step::Reading => div()
                 .h_flex()
                 .gap_2()
-                .child(Spinner::new())
+                .child(wish_ui::spinner())
                 .child(t!("good-reading"))
                 .into_any_element(),
             Step::Preview(_) => self.render_preview(cx),

@@ -1,14 +1,14 @@
 //! A feature's group in the sidebar: its header, folding, and its pages.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::Icon;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::Icon;
+use crate::IconName;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, ClickEvent, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 
 use super::NavItem;
 use super::nav_item::{nav_button, nav_icon};
@@ -90,11 +90,11 @@ impl RenderOnce for NavGroup {
         // As an entry (HeroUI's parent item): the icon muted, or in the text
         // colour while one of its pages is shown; the chevron last, 14 px.
         let icon_color = if current {
-            theme.sidebar_primary_foreground
+            theme.colors.default.foreground
         } else {
-            theme.muted_foreground
+            theme.colors.muted
         };
-        let header = nav_button(self.id, theme.sidebar_foreground, cx)
+        let header = nav_button(self.id, theme.colors.foreground, cx)
             .w_full()
             .h_9()
             .px_2()
@@ -121,7 +121,7 @@ impl RenderOnce for NavGroup {
                             IconName::ChevronRight
                         })
                         .size_3p5()
-                        .text_color(theme.muted_foreground),
+                        .text_color(theme.colors.muted),
                     ),
             )
             .when_some(self.on_click, |this, on_click| {

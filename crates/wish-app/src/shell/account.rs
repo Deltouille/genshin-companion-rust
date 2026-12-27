@@ -5,21 +5,24 @@
 //! and server), Switch Account, Edit This Account and Settings. Switching
 //! opens a dialog listing every account.
 
-use gpui_kit::ImageSource;
-use gpui_kit::assets::IconName as LucideIcon;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::popover::{Popover, PopoverState};
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, WindowExt as _};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
-    Anchor, AnyElement, App, Context, FontWeight, IntoElement, ParentElement as _, SharedString,
-    Styled as _, WeakEntity, Window, div, px, rems,
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, Context, FontWeight, ImageSource, IntoElement, ParentElement as _,
+    SharedString, Styled as _, WeakEntity, Window, div, px, rems,
 };
+use herogpui::theme::ActiveTheme as _;
+use herogpui::{Popover, PopoverPlacement};
 use wish_core::model::{AccountId, AccountProfile};
-use wish_ui::{ButtonExt as _, NavItem, avatar, button, dialog_close_footer, format, nav_button};
+use wish_ui::IconName as LucideIcon;
+use wish_ui::StyledExt as _;
+use wish_ui::{Icon, IconName, WindowExt as _};
+use wish_ui::{NavItem, avatar, button, dialog_close_footer, format, nav_button};
 
 use super::{Page, Shell};
 use crate::app::library::AccountSummary;
+
+/// The account menu's popover, in [`Shell::open_menu`].
+const ACCOUNT_MENU: &str = "account-menu-popover";
 
 /// The switch dialog's width, in rems.
 const SWITCH_REMS: f32 = 26.;
@@ -64,7 +67,11 @@ impl Shell {
     }
 
     /// The account menu, or nothing while there is no account.
-    pub(super) fn account_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn account_menu(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let id = self.session.read(cx).account()?;
         let summary = self.library.read(cx).account(id)?;
         let name = SharedString::from(summary.account.label.clone());
@@ -87,22 +94,24 @@ impl Shell {
                 cx,
             )));
         let shell = cx.entity().downgrade();
-        let menu = move |_: &mut PopoverState, _: &mut Window, cx: &mut Context<PopoverState>| {
+        let menu = {
             let theme = cx.theme();
-            let (muted, rule) = (theme.muted_foreground, theme.border);
-            let popover = cx.entity();
+            let (muted, rule) = (theme.colors.muted, theme.colors.border);
             // One command: the menu closes, then it runs.
             let item = |key: &str, text: SharedString, icon: Icon, run: Command| {
-                let (shell, popover) = (shell.clone(), popover.clone());
+                let shell = shell.clone();
                 NavItem::new(
                     SharedString::from(format!("account-menu-{key}")),
                     text,
                     icon,
                 )
                 .on_click(move |_, window, cx| {
-                    popover.update(cx, |popover, cx| popover.dismiss(window, cx));
                     shell
-                        .update(cx, |shell, cx| run(shell, id, window, cx))
+                        .update(cx, |shell, cx| {
+                            shell.open_menu = None;
+                            cx.notify();
+                            run(shell, id, window, cx);
+                        })
                         .ok();
                 })
             };
@@ -157,14 +166,21 @@ impl Shell {
                     |shell, _, _, cx| shell.navigate(Page::Settings, cx),
                 ))
         };
+        let popover_id = SharedString::new_static(ACCOUNT_MENU);
+        let open = self.open_menu.as_ref() == Some(&popover_id);
         Some(
-            Popover::new("account-menu-popover")
-                .anchor(Anchor::TopRight)
-                .trigger(trigger)
-                .p_1p5()
-                .w(rems(16.))
-                .rounded(cx.theme().radius_lg)
-                .content(menu)
+            Popover::new(trigger)
+                .id(popover_id.clone())
+                .is_open(open)
+                .on_open_change(cx.listener(move |this, open: &bool, _, cx| {
+                    this.open_menu = open.then(|| popover_id.clone());
+                    cx.notify();
+                }))
+                .placement(PopoverPlacement::BottomEnd)
+                .panel_width(rems(16.).to_pixels(window.rem_size()))
+                .padding(px(6.))
+                .radius(wish_ui::theme::surface_radius(cx))
+                .child(menu)
                 .into_any_element(),
         )
     }
@@ -192,7 +208,7 @@ impl Shell {
     fn switch_rows(&self, shell: &WeakEntity<Self>, cx: &App) -> Vec<AnyElement> {
         let theme = cx.theme();
         let round = wish_ui::theme::inner_radius(cx);
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let shown = self.session.read(cx).account();
         let mut rows: Vec<AnyElement> = (self.library.read(cx).accounts().iter())
             .map(|summary| {
@@ -208,9 +224,9 @@ impl Shell {
                     count = summary.analysis.totals().wishes
                 ));
                 let (fill, text) = if current {
-                    (theme.sidebar_primary, theme.sidebar_primary_foreground)
+                    (theme.colors.default.color, theme.colors.default.foreground)
                 } else {
-                    (theme.transparent, theme.popover_foreground)
+                    (gpui::transparent_black(), theme.colors.overlay.foreground)
                 };
                 let label = if current {
                     t!("app-account-shown", name = name.as_str())

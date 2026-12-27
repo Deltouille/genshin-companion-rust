@@ -7,7 +7,7 @@
 // their output.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use gpui_kit::AppContext as _;
+use gpui::AppContext as _;
 use wish_app::{Library, Services, Shell};
 use wish_core::AppPaths;
 use wish_core::settings::Settings;
@@ -45,7 +45,7 @@ fn main() {
         }
     };
 
-    gpui_kit::application()
+    herogpui::application()
         .with_assets(wish_app::AppAssets)
         .run(move |cx| {
             wish_app::init(cx);
@@ -57,14 +57,18 @@ fn main() {
             .detach();
 
             let library = cx.new(|cx| Library::open(paths, Services::network(), cx));
-            let opened = gpui_kit::open_window(wish_app::window_options(cx), cx, |window, cx| {
-                cx.new(|cx| Shell::new(library, window, cx))
+            let opened = cx.open_window(wish_app::window_options(cx), |window, cx| {
+                let shell = cx.new(|cx| Shell::new(library, window, cx));
+                cx.new(|cx| Shell::window_root(shell, window, cx))
             });
-            if let Err(err) = opened {
-                // No window, so nowhere to say it but the error file.
-                wish_app::record_error(&format!("the main window could not open: {err:#}"));
-                cx.quit();
-            }
+            cx.spawn(async move |cx| {
+                if let Err(err) = opened.await {
+                    // No window, so nowhere to say it but the error file.
+                    wish_app::record_error(&format!("the main window could not open: {err:#}"));
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
             cx.activate(true);
         });
 }

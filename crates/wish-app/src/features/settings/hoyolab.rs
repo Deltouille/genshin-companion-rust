@@ -2,9 +2,9 @@
 //! which accounts it syncs the chronicle of on its own and when it last did,
 //! and the buttons to sync now and to forget it.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div};
-use wish_ui::{ButtonExt as _, button, format};
+use gpui::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div};
+use wish_ui::StyledExt as _;
+use wish_ui::{button, format};
 
 use super::{SettingsPage, group, help, row};
 use crate::app::library::KeptLogin;
@@ -12,7 +12,7 @@ use crate::app::notices::report;
 use crate::features::imports::hoyolab_sync_button;
 
 impl SettingsPage {
-    pub(super) fn hoyolab_group(&self, cx: &mut Context<Self>) -> gpui_kit::Div {
+    pub(super) fn hoyolab_group(&self, cx: &mut Context<Self>) -> gpui::Div {
         let library = self.library.read(cx);
         let (kept, syncing) = (library.kept_login(), library.is_syncing_chronicle());
         let link = library.settings(cx).hoyolab.clone();

@@ -51,8 +51,9 @@ the Overview. The Overview's entry reopens the tab shown last.
 ### Pages don't know each other
 
 A page asks the shell instead of switching itself: the Overview gets an `on_navigate` callback, Archive →
-Resources an `EditMaterial` callback that opens the planner's inventory dialog through `Shell::open_inventory`. A
-page that needs another page's dialog goes through the shell the same way.
+Resources an `EditMaterial` callback that opens the planner's inventory dialog over it, its counts alone without the
+plan's rows, through `Shell::edit_material` (the planner's own button, `Shell::open_inventory`, goes to the planner
+and shows the plan too). A page that needs another page's dialog goes through the shell the same way.
 
 The screenshot tool and the headless tests drive the window with the same `Shell::open_…` methods
 (`open_custom_entry`, `open_planner_add`, `open_hoyolab_preview`, `open_good_preview`, `open_account`…), so each
@@ -93,11 +94,11 @@ graph LR
 | --- | --- | --- |
 | `crates/wish-app/src/features/overview` | the app's home: the account in figures, a tab each | `mod.rs` (frame, empty states, grids), `wishes/` (totals, a card per banner type, the monthly chart, pity), `characters.rs` (totals, the characters out and owned by version, donuts of constellations, levels and talents, what raising them cost, by element, weapon and region), `weapons.rs` |
 | `crates/wish-app/src/features/wishes` | the wish history of each banner type | `history/` (`mod.rs` the view, `model.rs` rows and cells, `table.rs`, `charts.rs`, `banners.rs`, `manual_counting.rs`), `import/` (`ImportFlow`, the game import dialog) |
-| `crates/wish-app/src/features/archive` | Characters, Weapons, Resources | `characters/`, `weapons/`, `resources/` (each a view, a model, a list, a page), `filters.rs` (the filter bar and its drawer), `shared.rs` (the list card, the hero banner, stats) |
+| `crates/wish-app/src/features/archive` | Characters, Weapons, Resources | `characters/`, `weapons/`, `resources/` (each a view, a model, a list, a page), `filters.rs` (the filter bar and its drawer), `shared.rs` (the list card, the hero banner, stats), `card_rows.rs` (the cards in rows, only those near the window built) |
 | `crates/wish-app/src/features/planner` | the ascension planner | `mod.rs` (the view), `controls.rs` (sliders), `model.rs`, `sections/` (`still_needed`, `card`, `materials`, `drag`), dialogs: `add.rs`, `custom.rs`, `inventory.rs`, `resin.rs` |
 | `crates/wish-app/src/features/chronicle` | the Spiral Abyss, the Imaginarium Theater, the Traveler's Diary | `mod.rs` (the view, the period pickers, shared pieces: figures, a character's tile, the chart over the periods), `model.rs`, `abyss.rs`, `theater.rs`, `diary.rs` |
 | `crates/wish-app/src/features/imports` | the Import page | `mod.rs` (a card per source), `hoyolab/` (the sync dialog: form, fetch, preview, model), `good/` (the GOOD import dialog and its model) |
-| `crates/wish-app/src/features/settings` | Settings | `mod.rs` (layout, rows), `accounts.rs`, `data.rs`, `backups.rs`, `mirror.rs`, `imports.rs`, `export.rs`, `images.rs` |
+| `crates/wish-app/src/features/settings` | Settings | `mod.rs` (the tabs, rows), `accounts.rs`, `data.rs`, `backups.rs`, `mirror.rs`, `imports.rs`, `export.rs`, `images.rs` |
 | `crates/wish-app/src/features/credits` | Credits | the notices the licences require, and the open-source licences dialog |
 
 More on each feature's logic: [wishes.md](wishes.md), [planner.md](planner.md),
@@ -106,15 +107,20 @@ More on each feature's logic: [wishes.md](wishes.md), [planner.md](planner.md),
 ## Layout
 
 - `PageFrame` (from `wish-ui`) is every page's frame: the title, actions, a toolbar, the body. `.max_width` centres
-  title and body in a column (Settings, Import, Credits).
+  title and body in a column (Settings, Import, Credits). Settings shows one of three tabs (General, Accounts, Data:
+  `SettingsTab`), its groups in one column.
 - `shell::content_width(window, cx)` is a page's content width (the window less the sidebar as it is, folded or not,
   and the page padding), for
-  layouts that size from it: the planner's columns, the settings' two columns, the character hero.
-- Dialogs open with `wish_ui::open_dialog` (white, without border), never the kit's `window.open_dialog`; widths come
+  layouts that size from it: the planner's columns, the archive's rows of cards, the character hero.
+- The archive's cards (Characters, Weapons, Resources) are laid out in rows by `CardRows`
+  (`crates/wish-app/src/features/archive/card_rows.rs`), which builds only the rows within half a window of the
+  visible ones: drawing all of a page's cards (523 materials, each a button) took 20 to 30 ms a frame, on a scroll,
+  a hover or any animation frame. The cards are all one size for this (`shared::card_height`).
+- Dialogs open with `wish_ui::open_dialog` (HeroGPUI's modal, drawn by the window's `wish_ui::Root`); widths come
   from `window.rem_size()`. Alert dialogs take
   `.footer(dialog_footer(button(…).danger()…))`.
 - The archive's filters and the planner's Battle Pass open in a drawer, `wish_ui::Drawer`, deferred over the page:
-  the kit's `Sheet` has no exit animation. Its owner keeps a `DrawerState` and closes it in two steps (Closing, then
-  Closed `drawer_slide` later).
+  the app's own, kept from before HeroGPUI, over the whole window (the sidebar and the navbar too). Its owner keeps
+  a `DrawerState` and closes it in two steps (Closing, then Closed `drawer_slide` later).
 
 Components and the look are in [ui.md](ui.md); GPUI's habits and pitfalls in [gpui.md](gpui.md).

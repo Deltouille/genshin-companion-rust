@@ -18,6 +18,7 @@
 //! the sidebar, and a page with [`CharactersView::show_character`] or
 //! [`WeaponsView::show_weapon`].
 
+mod card_rows;
 mod characters;
 mod filters;
 mod resources;

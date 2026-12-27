@@ -1,14 +1,15 @@
 //! An account's mark, as HeroUI's avatar: the player's profile picture in a
 //! circle, or the first letter of the account's name.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::Icon;
+use crate::IconName;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, Div, FontWeight, ImageSource, ObjectFit, ParentElement as _, Pixels, Styled as _,
     StyledImage as _, div, img,
 };
+use herogpui::theme::ActiveTheme as _;
 
 /// A circle `size` wide: `picture` (the profile picture chosen in the game)
 /// filling it, on the grey fill while it loads; without one, `name`'s first
@@ -27,7 +28,7 @@ pub fn avatar(name: &str, picture: Option<ImageSource>, size: Pixels, cx: &App) 
         .overflow_hidden();
     if let Some(picture) = picture {
         return circle
-            .bg(theme.secondary)
+            .bg(theme.colors.default.color)
             .child(img(picture).size_full().object_fit(ObjectFit::Cover));
     }
     let initial: Option<String> = name
@@ -36,8 +37,8 @@ pub fn avatar(name: &str, picture: Option<ImageSource>, size: Pixels, cx: &App) 
         .filter(|c| c.is_alphabetic())
         .map(|c| c.to_uppercase().collect());
     circle
-        .bg(theme.primary)
-        .text_color(theme.primary_foreground)
+        .bg(theme.colors.accent.color)
+        .text_color(theme.colors.accent.foreground)
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .map(|this| match initial {

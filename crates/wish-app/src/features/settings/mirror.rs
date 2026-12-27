@@ -2,7 +2,7 @@
 
 use crate::app::notices::{Notice, notify, report};
 
-use gpui_kit::{Context, PathPromptOptions, SharedString, Window};
+use gpui::{Context, PathPromptOptions, SharedString, Window};
 
 use super::SettingsPage;
 

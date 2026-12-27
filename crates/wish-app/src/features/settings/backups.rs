@@ -1,18 +1,19 @@
 //! Settings → Backups: back up now, and restore one (or a file kept elsewhere).
 
 use crate::app::notices::report_outcome;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
-use gpui_kit::{
+use gpui::{
     Context, ParentElement as _, PathPromptOptions, SharedString, Styled as _, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
+use wish_ui::WindowExt as _;
 use wish_ui::{button, confirm_destructive, format};
 
 use std::path::PathBuf;
 
-use gpui_kit::InteractiveElement as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui::InteractiveElement as _;
 use wish_core::store::BackupReason;
+use wish_ui::ScrollExt as _;
 
 use super::SettingsPage;
 
@@ -32,7 +33,7 @@ impl SettingsPage {
         let shell = cx.entity().downgrade();
         let files = self.library.read(cx).backups().files.clone();
         wish_ui::open_dialog(window, cx, move |dialog, _, cx| {
-            let muted = cx.theme().muted_foreground;
+            let muted = cx.theme().colors.muted;
             let rows = files.iter().map(|file| {
                 let (shell, path) = (shell.clone(), file.path.clone());
                 let when = format::date_time_seconds(&file.taken_at);

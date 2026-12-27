@@ -44,19 +44,6 @@ impl Col {
         }
     }
 
-    /// Its id, the same in every language.
-    pub fn key(self) -> &'static str {
-        match self {
-            Col::Item => "item",
-            Col::Kind => "type",
-            Col::Pity => "pity",
-            Col::RateUp => "rate-up",
-            Col::Banner => "banner",
-            Col::Roll => "roll",
-            Col::Time => "time",
-        }
-    }
-
     /// The columns of `pool`'s table: the rate-up only where items have one.
     pub fn of(pool: Pool) -> Vec<Col> {
         [

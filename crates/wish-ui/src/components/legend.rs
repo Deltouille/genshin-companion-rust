@@ -1,8 +1,8 @@
 //! A chart's legend.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{App, Div, Hsla, ParentElement as _, SharedString, Styled as _, div};
+use crate::StyledExt as _;
+use gpui::{App, Div, Hsla, ParentElement as _, SharedString, Styled as _, div};
+use herogpui::theme::ActiveTheme as _;
 
 /// A chart's legend: one swatch and name per series, in the order the series
 /// are drawn. The swatch carries the colour; the names stay in text colour.
@@ -14,7 +14,7 @@ pub fn legend(series: impl IntoIterator<Item = (Hsla, SharedString)>, cx: &App) 
         .gap_x_4()
         .gap_y_1()
         .text_sm()
-        .text_color(theme.muted_foreground)
+        .text_color(theme.colors.muted)
         .children(series.into_iter().map(|(color, name)| {
             div()
                 .h_flex()

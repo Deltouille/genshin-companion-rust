@@ -10,13 +10,12 @@
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::{
+use gpui::{
     AppContext as _, Bounds, Context, FontWeight, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, TitlebarOptions, Window, WindowBounds, WindowOptions, div, px, size,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
 use wish_ui::button;
 
 use crate::{APP_ID, APP_TITLE, AppAssets};
@@ -77,10 +76,9 @@ pub fn record_panics() {
 /// failure before the main window opens; if this window can't open either,
 /// the error file holds the message.
 pub fn show_startup_error(message: String) {
-    gpui_kit::application()
+    herogpui::application()
         .with_assets(AppAssets)
         .run(move |cx| {
-            gpui_kit::init(cx);
             wish_ui::init(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -103,10 +101,13 @@ pub fn show_startup_error(message: String) {
             };
             let message = SharedString::from(message);
             let opened =
-                gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| StartupError { message }));
-            if opened.is_err() {
-                cx.quit();
-            }
+                wish_ui::open_window(options, cx, |_, cx| cx.new(|_| StartupError { message }));
+            cx.spawn(async move |cx| {
+                if opened.await.is_err() {
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
             cx.activate(true);
         });
 }
@@ -124,8 +125,8 @@ impl Render for StartupError {
             .justify_between()
             .gap_4()
             .p_8()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(theme.colors.background)
+            .text_color(theme.colors.foreground)
             .child(
                 div()
                     .v_flex()
@@ -137,7 +138,7 @@ impl Render for StartupError {
                             .child(t!("app-cant-start", app = APP_TITLE)),
                     )
                     .child(div().text_base().child(self.message.clone()))
-                    .child(div().text_sm().text_color(theme.muted_foreground).child(t!(
+                    .child(div().text_sm().text_color(theme.colors.muted).child(t!(
                         "app-error-file",
                         file = error_file().display().to_string()
                     ))),

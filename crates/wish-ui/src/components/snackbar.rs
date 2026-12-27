@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName};
-use gpui_kit::{
+use crate::IconName;
+use crate::StyledExt as _;
+use gpui::{
     Animation, AnimationExt as _, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, Styled as _, Window, div, ease_out_quint, px, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 
 /// A short message about work done in the background, as HeroUI's toast: a
 /// floating surface under the page, the text, then a button that closes it.
@@ -24,23 +24,15 @@ pub fn snackbar(
 ) -> impl IntoElement {
     let theme = cx.theme();
     // The floating surface (HeroUI's overlay) and its text.
-    let (fill, text) = (theme.popover, theme.popover_foreground);
+    let (fill, text) = (
+        theme.colors.overlay.background,
+        theme.colors.overlay.foreground,
+    );
     let id = id.into();
     // A layer of the text colour when hovered and pressed.
-    let close = Button::new("close")
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(theme.transparent)
-                .foreground(text)
-                .hover(text.opacity(0.08))
-                .active(text.opacity(0.12)),
-        )
-        .icon(IconName::Close)
-        .size_8()
-        .rounded_full()
+    let close = super::controls::icon_button("close", IconName::Close, t!("ui-close"))
+        .quiet_in(text, cx)
         .flex_none()
-        .cursor_pointer()
-        .accessibility_label(t!("ui-close"))
         .on_click(on_close);
     div()
         .id(id.clone())
@@ -52,7 +44,7 @@ pub fn snackbar(
         .pl_4()
         .pr_1()
         .py_1()
-        .rounded(cx.theme().radius_lg)
+        .rounded(crate::theme::surface_radius(cx))
         .bg(fill)
         .text_color(text)
         .text_sm()

@@ -8,16 +8,17 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use crate::app::notices::{Notice, notify};
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, AppContext as _, Context, Entity, Focusable as _, FontWeight, IntoElement,
     ParentElement as _, PathPromptOptions, SharedString, Styled as _, Subscription, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::import::{ImportBatch, ImportReport, PreparedImport};
 use wish_core::model::Pool;
+use wish_ui::Button;
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 
 use crate::app::library::{LoadState, file_name};
 use crate::app::{Library, Session};
@@ -285,7 +286,7 @@ fn preview(prepared: &PreparedImport, cx: &App) -> impl IntoElement {
         let (text, color) = if check.matches() {
             (
                 t!("import-check-match", count = check.checked),
-                theme.muted_foreground,
+                theme.colors.muted,
             )
         } else {
             (
@@ -294,7 +295,7 @@ fn preview(prepared: &PreparedImport, cx: &App) -> impl IntoElement {
                     differ = check.differences.len(),
                     checked = check.checked
                 ),
-                theme.warning,
+                theme.colors.warning.color,
             )
         };
         div().text_sm().text_color(color).child(text)
@@ -308,13 +309,13 @@ fn preview(prepared: &PreparedImport, cx: &App) -> impl IntoElement {
         .children(prepared.batch.warnings.iter().map(|warning| {
             div()
                 .text_sm()
-                .text_color(theme.warning)
+                .text_color(theme.colors.warning.color)
                 .child(warning.clone())
         }))
         .child(
             div()
                 .text_sm()
-                .text_color(theme.muted_foreground)
+                .text_color(theme.colors.muted)
                 .child(t!("import-preview-help")),
         )
 }

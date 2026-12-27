@@ -29,14 +29,13 @@ pub use page::{ArchivePage, ChroniclePage, Feature, OverviewTab, Page, WishPage}
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, FontWeight, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Subscription, Window, actions, deferred, div,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
 
 use crate::app::library::{Library, LoadState};
 use crate::app::{Notices, Session};
@@ -60,8 +59,8 @@ pub(crate) const RAIL_REMS: f32 = 3.;
 pub(crate) const PAGE_PADDING_REMS: f32 = 3.;
 
 /// When the messages (snackbars) paint among the window's deferred layers:
-/// after GPUI Kit's dialogs (10 and up, one per dialog open), before its
-/// popups (100: a select's list, a menu) and tooltips (200).
+/// after HeroGPUI's dialogs, lists and menus (0) and tooltips (10), so a
+/// message stays readable whatever is open.
 const NOTICES_PRIORITY: usize = 50;
 
 /// What the sidebar takes of the window's width, in rems. The shell sets it
@@ -84,7 +83,7 @@ pub(crate) fn sidebar_room(cx: &App) -> f32 {
 }
 
 /// The width a page's content has in `window`, beside the sidebar as it is.
-pub(crate) fn content_width(window: &Window, cx: &App) -> gpui_kit::Pixels {
+pub(crate) fn content_width(window: &Window, cx: &App) -> gpui::Pixels {
     window.viewport_size().width - window.rem_size() * (sidebar_room(cx) + PAGE_PADDING_REMS)
 }
 
@@ -129,6 +128,9 @@ pub struct Shell {
     import: Entity<ImportFlow>,
     /// Messages about work done in the background, drawn over everything.
     notices: Entity<Notices>,
+    /// The menu open over the window (the account's, a folded group's), by
+    /// its popover's id.
+    open_menu: Option<SharedString>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -140,11 +142,12 @@ impl Shell {
         let archive = cx.new(|cx| CharactersView::new(session.clone(), window, cx));
         let weapons = cx.new(|cx| WeaponsView::new(session.clone(), window, cx));
         let planner = cx.new(|cx| PlannerView::new(session.clone(), window, cx));
-        // A material's count is set in the planner's inventory dialog.
+        // A material's count is set in the planner's inventory dialog, over
+        // the materials' page, without the plan.
         let shell = cx.weak_entity();
         let edit: EditMaterial = std::rc::Rc::new(move |id, window, cx| {
             shell
-                .update(cx, |shell, cx| shell.open_inventory(id, window, cx))
+                .update(cx, |shell, cx| shell.edit_material(id, window, cx))
                 .ok();
         });
         let resources = cx.new(|cx| ResourcesView::new(session.clone(), edit, window, cx));
@@ -153,8 +156,8 @@ impl Shell {
         let import = cx.new(|cx| ImportFlow::new(session.clone(), cx));
         let notices = Notices::new(cx);
         let image_service = library.read(cx).image_service().clone();
+        wish_ui::theme::follow_system(window, cx);
         let subscriptions = vec![
-            wish_ui::theme::follow_system(window),
             // An image arrived: the window draws it, wherever a page or a
             // dialog shows it. Only a redraw: the library's observers, which
             // rebuild tables and sliders, aren't woken.
@@ -183,6 +186,7 @@ impl Shell {
             settings,
             import,
             notices,
+            open_menu: None,
             focus_handle,
             _subscriptions: subscriptions,
         };
@@ -236,8 +240,8 @@ impl Shell {
                     div()
                         .h_flex()
                         .gap_2()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(Spinner::new())
+                        .text_color(cx.theme().colors.muted)
+                        .child(wish_ui::spinner())
                         .child(t!("app-opening")),
                 )
                 .into_any_element();
@@ -307,7 +311,7 @@ impl Shell {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.theme().colors.muted)
                         .child(t!(
                             "app-open-failed-help",
                             folder = folder.display().to_string()
@@ -325,8 +329,39 @@ impl Shell {
     }
 }
 
+impl Shell {
+    /// The window's root around `shell`: the dialogs over it, and its menu
+    /// commands handled for the whole window, so the menu bar reaches the shell
+    /// wherever the keyboard is (`wish_ui::Root::on_window_action`).
+    pub fn window_root(
+        shell: Entity<Shell>,
+        window: &mut Window,
+        cx: &mut Context<wish_ui::Root>,
+    ) -> wish_ui::Root {
+        let forward = |run: fn(&mut Shell, &mut Window, &mut Context<Shell>)| {
+            let shell = shell.downgrade();
+            move |window: &mut Window, cx: &mut App| {
+                shell.update(cx, |shell, cx| run(shell, window, cx)).ok();
+            }
+        };
+        let (file, game, hoyolab, good, sidebar) = (
+            forward(|shell, window, cx| shell.import_file(&ImportFile, window, cx)),
+            forward(|shell, window, cx| shell.import_from_game(&ImportFromGame, window, cx)),
+            forward(|shell, window, cx| shell.sync_from_hoyolab(&SyncFromHoyolab, window, cx)),
+            forward(|shell, window, cx| shell.import_good(&ImportGood, window, cx)),
+            forward(|shell, _, cx| shell.toggle_sidebar(cx)),
+        );
+        wish_ui::Root::new(shell, window, cx)
+            .on_window_action(move |_: &ImportFile, window, cx| file(window, cx))
+            .on_window_action(move |_: &ImportFromGame, window, cx| game(window, cx))
+            .on_window_action(move |_: &SyncFromHoyolab, window, cx| hoyolab(window, cx))
+            .on_window_action(move |_: &ImportGood, window, cx| good(window, cx))
+            .on_window_action(move |_: &ToggleSidebar, window, cx| sidebar(window, cx))
+    }
+}
+
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let collapsed = self.is_sidebar_collapsed(cx);
         // The pages size their columns from the room the sidebar leaves.
         let taken = SidebarRoom(room(collapsed));
@@ -334,15 +369,15 @@ impl Render for Shell {
             cx.set_global(taken);
         }
         let sidebar = self.render_sidebar(collapsed, cx);
-        let navbar = self.render_navbar(collapsed, cx);
+        let navbar = self.render_navbar(collapsed, window, cx);
         let page = self.render_page(cx);
         let theme = cx.theme();
         div()
             .h_flex()
             .items_stretch()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(theme.colors.background)
+            .text_color(theme.colors.foreground)
             .track_focus(&self.focus_handle)
             .key_context("Shell")
             // Commands that work from any page and from the menu; the import

@@ -1,12 +1,12 @@
 //! Settings → Your data: the data folder, its backups, and the mirror folder,
 //! with what was wrong with `settings.json` when it didn't read.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{App, Context, Div, ParentElement as _, Styled as _, div};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{Context, Div, ParentElement as _, Styled as _, div};
+use herogpui::theme::ActiveTheme as _;
 use wish_core::store::{KEEP_BACKUPS, KEEP_HOURLY_BACKUPS};
-use wish_ui::{ButtonExt as _, button, format};
+use wish_ui::StyledExt as _;
+use wish_ui::{button, format};
 
 use super::{SettingsPage, group, help, row};
 use crate::app::library::MirrorStatus;
@@ -41,7 +41,7 @@ impl SettingsPage {
             )),
             (Some(_), None) => Some((t!("settings-mirror-pending"), false)),
         };
-        let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
+        let (muted, danger) = (cx.theme().colors.muted, cx.theme().colors.danger.color);
 
         group(
             t!("settings-group-data"),
@@ -51,13 +51,13 @@ impl SettingsPage {
                     div()
                         .v_flex()
                         .gap_0p5()
-                        .child(path_text(root.display().to_string(), cx))
+                        .child(path_text(root.display().to_string()))
                         .child(help(t!("settings-data-folder-help"), cx))
                         .when_some(settings_warning, |this, warning| {
                             this.child(
                                 div()
                                     .text_sm()
-                                    .text_color(cx.theme().warning)
+                                    .text_color(cx.theme().colors.warning.color)
                                     .child(format!("{warning}.")),
                             )
                         }),
@@ -94,7 +94,7 @@ impl SettingsPage {
                         .v_flex()
                         .gap_0p5()
                         .when_some(mirror_folder.clone(), |this, folder| {
-                            this.child(path_text(folder.display().to_string(), cx))
+                            this.child(path_text(folder.display().to_string()))
                         })
                         .child(help(t!("settings-mirror-help"), cx))
                         .when_some(mirror_status, |this, (line, failed)| {
@@ -135,10 +135,10 @@ impl SettingsPage {
 }
 
 /// A path on its own line, in the monospace font, cut short when too long.
-fn path_text(path: String, cx: &App) -> Div {
+fn path_text(path: String) -> Div {
     div()
         .text_sm()
-        .font_family(cx.theme().mono_font_family.clone())
+        .font_family(wish_ui::theme::MONO_FONT)
         .truncate()
         .child(path)
 }

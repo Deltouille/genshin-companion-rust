@@ -14,11 +14,14 @@ hoyolab = { path = "crates/hoyolab" }
 wish-core = { path = "crates/wish-core" }
 wish-ui = { path = "crates/wish-ui" }
 
-# gpui-kit pins a matching GPUI snapshot and re-exports it (gpui_kit::*),
-# plus gpui-component (gpui_kit::component) and the Lucide icons (gpui_kit::assets).
-# Never add `gpui` directly: two GPUI versions in one build do not interoperate.
-# Upgrade deliberately; GPUI's API breaks between releases.
-gpui-kit = "=0.9.1"
+# HeroGPUI (HeroUI v3's components) re-exports the GPUI it is built on
+# (herogpui::*, its platform as herogpui::platform). `gpui` is listed only
+# because `#[derive(IntoElement)]` expands to `::gpui::` paths: it must stay the
+# version herogpui pins, or two GPUIs end up in one build, and they don't
+# interoperate. Both are pinned exactly; upgrade them deliberately, together:
+# GPUI's API and HeroGPUI's break between releases.
+herogpui = "=0.17.1"
+gpui = "=0.3.0"
 
 # Used by several crates: one version each, which Dependabot raises in one
 # place. Each crate adds the features it needs (`features = [...]`); they add
@@ -28,7 +31,7 @@ anyhow = { version = "1.0.104", default-features = false, features = ["std"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 ureq = "3.5.1"

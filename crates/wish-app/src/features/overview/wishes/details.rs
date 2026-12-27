@@ -4,24 +4,24 @@
 //! characters and weapons, then every 5★ with its pity. The lower half of
 //! the banner type's card (`pool_card.rs`).
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div, hsla,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::data::GameData;
 use wish_core::engine::{PoolAnalysis, Pull, RateUpOutcome};
 use wish_core::model::Rarity;
 use wish_core::stats::{RarityStats, RateStats};
+use wish_ui::StyledExt as _;
+use wish_ui::Tooltip;
 
 use wish_ui::{format, theme};
 
 /// The table of the 5★ and 4★: count, share of the wishes, average pity.
 pub(super) fn stats_table(pool: &PoolAnalysis, cx: &App) -> Div {
-    let colors = cx.theme();
+    let colors = &cx.theme().colors;
     let (gold, purple) = (
         theme::rarity(Rarity::Five, cx),
         theme::rarity(Rarity::Four, cx),
@@ -64,7 +64,7 @@ pub(super) fn stats_table(pool: &PoolAnalysis, cx: &App) -> Div {
         })
     };
 
-    let head = |text: String| numeric(text).text_xs().text_color(colors.muted_foreground);
+    let head = |text: String| numeric(text).text_xs().text_color(colors.muted);
     let header = div()
         .h_flex()
         .pb_1()
@@ -115,7 +115,7 @@ pub(super) fn five_star_pills(pool: &PoolAnalysis, data: Option<&GameData>, cx: 
         .child(
             div()
                 .text_xs()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.theme().colors.muted)
                 .child(caption),
         )
         .when(!fives.is_empty(), |this| {
@@ -126,8 +126,8 @@ pub(super) fn five_star_pills(pool: &PoolAnalysis, data: Option<&GameData>, cx: 
 /// A row of the table: its label (indented under its rarity when `nested`),
 /// then the count, the share and the average pity, in the row's colour.
 ///
-/// A plain grid rather than GPUI Kit's `Table`, whose minimum cell widths
-/// overflow a card a third of the page wide.
+/// A plain grid rather than a table: a card a third of the page wide has no
+/// room for a table's cell padding.
 fn table_row(
     label: &str,
     nested: bool,
@@ -140,7 +140,7 @@ fn table_row(
         .py_1()
         .text_sm()
         .border_t_1()
-        .border_color(cx.theme().border)
+        .border_color(cx.theme().colors.border)
         .text_color(color)
         .font_weight(FontWeight::SEMIBOLD)
         .child(
@@ -174,7 +174,7 @@ fn pity_pill(
     data: Option<&GameData>,
     cx: &App,
 ) -> impl IntoElement {
-    let colors = cx.theme();
+    let colors = &cx.theme().colors;
     let pity = pull.pity.unwrap_or(0);
     let hard = pool.pool.hard_pity_five();
     let outcome = pull.rate_up.map(|rate_up| rate_up.outcome());
@@ -207,19 +207,19 @@ fn pity_pill(
         .gap_1p5()
         .px_2p5()
         .py_0p5()
-        .rounded(cx.theme().radius)
+        .rounded(cx.theme().layout.field_radius)
         .border_1()
         .border_color(ring)
         .text_sm()
         .child(
             div()
-                .text_color(colors.muted_foreground)
+                .text_color(colors.muted)
                 .child(wish_core::i18n::item_name(&pull.wish.name).to_owned()),
         )
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(pity_color(pity, hard, colors.is_dark()))
+                .text_color(pity_color(pity, hard, cx.theme().is_dark()))
                 .child(pity.to_string()),
         )
         .tooltip(move |window, cx| Tooltip::new(about.clone()).build(window, cx))

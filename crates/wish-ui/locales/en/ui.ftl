@@ -73,8 +73,6 @@ ui-nothing-matches = Nothing matches.
 ui-picker-label = { $label }: { $choice }
 ui-previous = Previous
 ui-next = Next
-ui-page = Page { $page }
-ui-pages = Pages { $first } to { $last }
 # A sidebar group read aloud.
 ui-expanded = { $label }, expanded
 ui-collapsed = { $label }, collapsed

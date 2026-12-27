@@ -77,12 +77,7 @@ pub(super) fn page(
                 .iter()
                 .map(|floor| self::floor(floor, planner, images, cx)),
         )
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(kept),
-        )
+        .child(div().text_sm().text_color(theme.colors.muted).child(kept))
         .into_any_element()
 }
 
@@ -119,7 +114,7 @@ fn records(
                                 .child(
                                     div()
                                         .text_sm()
-                                        .text_color(theme.muted_foreground)
+                                        .text_color(theme.colors.muted)
                                         .truncate()
                                         .child(highlight.member.name.clone()),
                                 ),
@@ -142,7 +137,7 @@ fn floor(floor: &Floor, planner: &PlannerData, images: &Images, cx: &App) -> Any
         .p_5()
         .gap_4()
         .child(card_title(floor.title.clone(), cx).child(
-            div().text_sm().text_color(theme.muted_foreground).child(t!(
+            div().text_sm().text_color(theme.colors.muted).child(t!(
                 "chronicle-floor-stars",
                 stars = floor.stars,
                 max = floor.max_stars
@@ -159,7 +154,9 @@ fn floor(floor: &Floor, planner: &PlannerData, images: &Images, cx: &App) -> Any
                         .items_start()
                         .gap_4()
                         .py_2()
-                        .when(ix > 0, |this| this.border_t_1().border_color(theme.border))
+                        .when(ix > 0, |this| {
+                            this.border_t_1().border_color(theme.colors.border)
+                        })
                         .child(
                             div()
                                 .v_flex()
@@ -179,7 +176,7 @@ fn floor(floor: &Floor, planner: &PlannerData, images: &Images, cx: &App) -> Any
                                 .child(
                                     div()
                                         .text_sm()
-                                        .text_color(theme.muted_foreground)
+                                        .text_color(theme.colors.muted)
                                         .child(chamber.when.clone()),
                                 ),
                         )
@@ -195,7 +192,7 @@ fn floor(floor: &Floor, planner: &PlannerData, images: &Images, cx: &App) -> Any
                                         .child(
                                             div()
                                                 .text_xs()
-                                                .text_color(theme.muted_foreground)
+                                                .text_color(theme.colors.muted)
                                                 .child(label.clone()),
                                         )
                                         .child(div().h_flex().gap_2().children(

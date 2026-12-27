@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use anyhow::{Result, anyhow};
-use gpui_kit::{AppContext as _, Entity, HeadlessAppContext, NoopTextSystem, Task};
+use gpui::{AppContext as _, Entity, HeadlessAppContext, NoopTextSystem, Task};
 use wish_core::AppPaths;
 use wish_core::planner::{CharacterGoal, PlanTarget};
 
@@ -32,10 +32,7 @@ impl Harness {
         Self { cx, library }
     }
 
-    fn update<R>(
-        &mut self,
-        f: impl FnOnce(&mut Library, &mut gpui_kit::Context<Library>) -> R,
-    ) -> R {
+    fn update<R>(&mut self, f: impl FnOnce(&mut Library, &mut gpui::Context<Library>) -> R) -> R {
         let library = self.library.clone();
         self.cx.update(|cx| library.update(cx, f))
     }

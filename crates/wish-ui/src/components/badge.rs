@@ -1,7 +1,6 @@
 //! Small labels: a soft-coloured badge, and a wish's rate-up result.
-use gpui_kit::component::ActiveTheme as _;
 
-use gpui_kit::{App, Div, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{App, Div, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, div};
 
 /// A small rounded label in a soft colour pair `(text, fill)`, as made by
 /// [`crate::theme::soft`].
@@ -22,11 +21,12 @@ pub fn badge(text: impl Into<SharedString>, (color, fill): (Hsla, Hsla), _: &App
 pub fn outcome_badge(outcome: wish_core::engine::RateUpOutcome, cx: &App) -> Div {
     use wish_core::engine::RateUpOutcome;
     use wish_core::model::Rarity;
-    let theme = cx.theme();
     let colors = match outcome {
-        RateUpOutcome::Won => crate::theme::soft(theme.green),
+        RateUpOutcome::Won => crate::theme::soft(crate::theme::palette(cx).green),
         RateUpOutcome::Guaranteed => crate::theme::soft(crate::theme::rarity(Rarity::Five, cx)),
-        RateUpOutcome::Lost | RateUpOutcome::LostWhileGuaranteed => crate::theme::soft(theme.red),
+        RateUpOutcome::Lost | RateUpOutcome::LostWhileGuaranteed => {
+            crate::theme::soft(crate::theme::palette(cx).red)
+        }
     };
     badge(crate::format::outcome(outcome), colors, cx)
 }

@@ -1,123 +1,93 @@
 //! The wish table: one row per wish, filtered by rarity, sorted by a column
 //! (newest first by default), a page at a time. Which rows, in which order,
-//! and each cell's text are `model.rs`'s; this is the kit's delegate that
-//! draws them, as HeroUI's secondary table: the columns' names on a grey band
-//! with a short rule between two, the rows under it.
+//! and each cell's text are `model.rs`'s; this draws them in HeroGPUI's
+//! `Table`, HeroUI's secondary table: the columns' names on a grey band with a
+//! short rule between two, the rows under it with hairlines, only the rows on
+//! screen built.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
-use gpui_kit::component::{ActiveTheme as _, Size};
-use gpui_kit::{
-    App, Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, SharedString, Stateful, Styled as _, Window, div, linear_color_stop, linear_gradient,
-    prelude::FluentBuilder as _, px, rems,
+use gpui::{
+    AnyElement, App, Background, Context, FontWeight, Hsla, ImageSource, IntoElement,
+    ParentElement as _, Pixels, SharedString, Styled as _, Window, div, img, linear_color_stop,
+    linear_gradient, prelude::FluentBuilder as _, px,
 };
+use herogpui::theme::ActiveTheme as _;
+use herogpui::{SortDescriptor, SortDirection, Table, TableColumn, TableRow, TableVariant};
 use wish_core::data::GameData;
-use wish_core::engine::{Analysis, Pull};
-use wish_core::model::{Pool, Rarity};
+use wish_core::engine::{Analysis, Pull, RateUpOutcome};
+use wish_core::model::{Pool, Rarity, Source, Wish};
+use wish_ui::StyledExt as _;
+use wish_ui::{Pager, Segmented, format, theme};
 
 use super::model::{self, Col, Order, PAGE_SIZES, Paging};
 use crate::app::images::Images;
-use wish_ui::item_tile;
-use wish_ui::outcome_badge;
-use wish_ui::theme;
-use wish_ui::{Pager, Segmented};
 
-/// Table delegate over one pool's pulls.
+/// The rows the wish table shows of one pool.
 pub struct PullTable {
     analysis: Option<Arc<Analysis>>,
     pool: Option<Pool>,
     /// Per banner index of the pool: "Raiden Shogun · 4.3".
-    banner_labels: Vec<String>,
+    banner_labels: Rc<Vec<String>>,
     /// Per pull: its number on its banner, from 1 (paimon.moe's "#Roll").
-    rolls: Vec<Option<u32>>,
+    rolls: Rc<Vec<Option<u32>>>,
     filter: [bool; 3],
     /// The column the rows are sorted by, if not the default (newest first).
-    sort: Option<(Col, ColumnSort)>,
+    sort: Option<(Col, Order)>,
     /// Indices into the pool's pulls after filtering and sorting.
     rows: Vec<usize>,
-    /// Set by a sort, so the view clears the row selection (see `take_resorted`).
-    resorted: bool,
     /// The page shown and how many rows a page holds.
     paging: Paging,
     cols: Vec<Col>,
     images: Arc<Images>,
-    /// Columns are sized in rem so they follow the base font size.
-    rem: Pixels,
-    /// The table's width on screen, once known: what the columns leave of it
-    /// goes to the item and banner names.
-    available: Pixels,
+    /// Bumped whenever the rows on the page change, so the table builds them
+    /// again (it keeps the rows it built for the same identity).
+    generation: u64,
 }
 
-/// The first column's left padding in rem: its name keeps clear of the
-/// band's round end, and its text starts 1.25 rem into the card.
-const FIRST_PADDING_REMS: f32 = 0.75;
-/// A row's height in rem: room for the item's tile and the cell's padding
-/// above and below.
-pub(super) const ROW_REMS: f32 = 4.0;
+/// A row's height in rem: room for the item's tile and some air around it.
+const ROW_REMS: f32 = 4.0;
 /// The header row's height in rem: HeroUI's 36 px.
-pub(super) const HEADER_REMS: f32 = 2.25;
-/// The rule between two columns' names, in px (HeroUI's).
-const RULE_PX: f32 = 16.;
+const HEADER_REMS: f32 = 2.25;
 /// The side of an item's tile in rem, big enough to tell the items apart.
 const TILE_REMS: f32 = 3.0;
+/// A cell's room on each side, as HeroUI's (`px-4`): the table's own padding
+/// is taken off so a row's tint reaches its cells' edges.
+const CELL_PADDING: f32 = 16.;
 
 impl PullTable {
-    pub(super) fn new(rem: Pixels) -> Self {
+    pub(super) fn new() -> Self {
         Self {
             analysis: None,
             pool: None,
-            banner_labels: Vec::new(),
-            rolls: Vec::new(),
+            banner_labels: Rc::default(),
+            rolls: Rc::default(),
             filter: [true, true, true],
             sort: None,
-            resorted: false,
             rows: Vec::new(),
             paging: Paging::first(),
             cols: Vec::new(),
             images: Arc::new(Images::default()),
-            rem,
-            available: Pixels::ZERO,
+            generation: 0,
         }
     }
 
-    /// Records the table's width on screen; `true` when it changed, so the
-    /// columns need sizing again.
-    pub(super) fn set_available_width(&mut self, width: Pixels) -> bool {
-        let changed = (width - self.available).abs() >= gpui_kit::px(1.);
-        if changed {
-            self.available = width;
-        }
-        changed
-    }
-
-    /// A column's width in rem before the spare room is shared out. They add
-    /// up to 60.25 rem, so the table fits a 1280 px window beside the sidebar.
+    /// A column's width in rem: the item and the banner take what the others
+    /// leave, from these widths up. They add up to 60.25 rem, so the table
+    /// fits a 1280 px window beside the sidebar.
     fn base_rems(&self, col: Col) -> f32 {
         match col {
-            Col::Item => 13.5 + FIRST_PADDING_REMS,
+            Col::Item => 14.25,
             Col::Kind => 9.5,
             Col::Pity => 4.0,
             Col::RateUp => 8.0,
             // Without a rate-up column (Standard), the banner takes its room.
-            Col::Banner if !self.cols.contains(&Col::RateUp) => 18.5,
-            Col::Banner => 10.5,
-            Col::Roll => 3.5,
+            Col::Banner if !self.cols.contains(&Col::RateUp) => 17.5,
+            Col::Banner => 9.5,
+            // Five digits: an account past ten thousand wishes in one pool.
+            Col::Roll => 4.5,
             Col::Time => 10.5,
-        }
-    }
-
-    /// A column's width on screen: on a wide window, the item and banner
-    /// names share the spare room rather than leaving it empty on the right.
-    fn width(&self, col: Col) -> Pixels {
-        let base: f32 = self.cols.iter().map(|col| self.base_rems(*col)).sum();
-        // Less a margin for the vertical scrollbar, so no horizontal one appears.
-        let spare = (self.available - self.rem * (base + 1.0)).max(Pixels::ZERO);
-        match col {
-            Col::Item | Col::Banner => self.rem * self.base_rems(col) + spare / 2.,
-            _ => self.rem * self.base_rems(col),
         }
     }
 
@@ -136,11 +106,13 @@ impl PullTable {
             self.sort = None;
         }
         self.images = images;
-        self.banner_labels = model::banner_labels(data, pool);
-        self.rolls = analysis
-            .pool(pool)
-            .map(|pool| pool.banner_rolls())
-            .unwrap_or_default();
+        self.banner_labels = Rc::new(model::banner_labels(data, pool));
+        self.rolls = Rc::new(
+            analysis
+                .pool(pool)
+                .map(|pool| pool.banner_rolls())
+                .unwrap_or_default(),
+        );
         self.cols = Col::of(pool);
         self.analysis = Some(analysis);
         self.pool = Some(pool);
@@ -154,15 +126,30 @@ impl PullTable {
         self.arrange();
     }
 
+    /// Sorts the rows as the header asked, back on the first page.
+    pub(super) fn sort_by(&mut self, descriptor: &SortDescriptor) {
+        let Some(col) = self
+            .cols
+            .iter()
+            .copied()
+            .find(|col| col.name() == descriptor.column.as_ref())
+        else {
+            return;
+        };
+        let order = match descriptor.direction {
+            SortDirection::Ascending => Order::Ascending,
+            SortDirection::Descending => Order::Descending,
+        };
+        self.sort = Some((col, order));
+        self.paging.page = 0;
+        self.arrange();
+    }
+
     /// Filters and sorts the rows, and keeps the page in range.
     fn arrange(&mut self) {
-        let sort = match self.sort {
-            Some((col, ColumnSort::Ascending)) => Some((col, Order::Ascending)),
-            Some((col, ColumnSort::Descending)) => Some((col, Order::Descending)),
-            _ => None,
-        };
-        self.rows = model::arrange(self.pulls(), &self.rolls, self.filter, sort);
+        self.rows = model::arrange(self.pulls(), &self.rolls, self.filter, self.sort);
         self.paging = self.paging.at(self.paging.page, self.rows.len());
+        self.generation += 1;
     }
 
     /// How many pages the rows fill (at least one, so an empty table has a page).
@@ -181,17 +168,13 @@ impl PullTable {
 
     pub(super) fn set_page(&mut self, page: usize) {
         self.paging = self.paging.at(page, self.rows.len());
+        self.generation += 1;
     }
 
     /// Changes the page size, keeping the first row shown on screen.
     pub(super) fn set_page_size(&mut self, page_size: usize) {
         self.paging = self.paging.resized(page_size);
-    }
-
-    /// Whether the rows were sorted since the last call: the selected row
-    /// index then points at another wish.
-    pub(super) fn take_resorted(&mut self) -> bool {
-        std::mem::take(&mut self.resorted)
+        self.generation += 1;
     }
 
     /// The rows of the current page.
@@ -206,270 +189,339 @@ impl PullTable {
         pool.map_or(&[], |pool| pool.pulls.as_slice())
     }
 
-    /// The pull on row `row_ix` of the current page.
-    pub(super) fn pull(&self, row_ix: usize) -> Option<&Pull> {
-        self.pulls().get(*self.visible().get(row_ix)?)
+    /// The wish entered by hand whose row has `key` (its id), if it is one.
+    pub(super) fn manual_wish(&self, key: &str) -> Option<Wish> {
+        self.pulls()
+            .iter()
+            .find(|pull| pull.wish.id.to_string() == key)
+            .filter(|pull| pull.wish.source == Source::Manual)
+            .map(|pull| pull.wish.clone())
     }
 
-    fn col(&self, col_ix: usize) -> Col {
-        self.cols.get(col_ix).copied().unwrap_or(Col::Banner)
-    }
-
-    fn text(&self, row_ix: usize, col_ix: usize) -> String {
-        let Some(pull) = self.pull(row_ix) else {
-            return String::new();
-        };
-        let roll =
-            (self.visible().get(row_ix)).and_then(|ix| self.rolls.get(*ix).copied().flatten());
-        model::cell(pull, self.col(col_ix), &self.banner_labels, roll)
+    /// The table, `selected` the key of the row selected, if any.
+    pub(super) fn render(
+        &self,
+        label: SharedString,
+        selected: Option<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<super::HistoryView>,
+    ) -> impl IntoElement {
+        let rem = window.rem_size();
+        let columns = self
+            .cols
+            .iter()
+            .map(|col| {
+                let column = TableColumn::new(col.name()).allows_sorting(true);
+                let width = rem * self.base_rems(*col);
+                // Every column has a floor, so the table never measures the
+                // cells (on a virtual table, it would size the columns from the
+                // rows on screen only).
+                let column = column.min_width(width);
+                match col {
+                    Col::Item | Col::Banner => column,
+                    Col::Pity | Col::Roll => column.width(width).align_header_end(true),
+                    _ => column.width(width),
+                }
+            })
+            .collect();
+        let rows = Rc::new(Rows {
+            selected: selected.clone(),
+            analysis: self.analysis.clone(),
+            pool: self.pool,
+            page: self.visible().to_vec(),
+            rolls: self.rolls.clone(),
+            banner_labels: self.banner_labels.clone(),
+            cols: self.cols.clone(),
+            images: self.images.clone(),
+            look: Look::new(rem, cx),
+        });
+        let count = rows.page.len();
+        let identity = format!("{:?}-{}-{:?}", self.pool, self.generation, selected);
+        let (keys, clicked) = (rows.clone(), rows.clone());
+        let view = cx.entity().downgrade();
+        let mut table = Table::new(Vec::new())
+            .id("wish-table")
+            .columns(columns)
+            .variant(TableVariant::Secondary)
+            .recipe(theme::FLUSH_TABLE)
+            .row_height(rem * ROW_REMS)
+            .heading_height(rem * HEADER_REMS)
+            // The rows' viewport fills the card: HeroGPUI gives a virtual body a
+            // fixed height (400 px unless told) that shrinks to a smaller box but
+            // never grows into a taller one. The window is taller than any card.
+            .max_h(window.viewport_size().height)
+            .aria_label(label)
+            .virtual_rows(
+                count,
+                identity,
+                move |ix| keys.key(ix),
+                move |ix| rows.row(ix),
+            )
+            // A click selects a row (a wish entered by hand can then be
+            // deleted), drawn by the row itself: the table's own selection
+            // adds a column of checkboxes.
+            .on_row_click(move |ix, _, _, cx| {
+                let key = clicked.key(*ix);
+                view.update(cx, |view, cx| view.select_row(Some(key), cx))
+                    .ok();
+            })
+            .on_sort_change(cx.listener(|view, descriptor: &SortDescriptor, _, cx| {
+                view.table.sort_by(descriptor);
+                view.select_row(None, cx);
+            }))
+            .empty_state(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().colors.muted)
+                    .child(t!("history-no-match")),
+            );
+        if let Some((col, order)) = self.sort {
+            let direction = match order {
+                Order::Ascending => SortDirection::Ascending,
+                Order::Descending => SortDirection::Descending,
+            };
+            table = table.sort_descriptor(SortDescriptor::new(col.name(), direction));
+        }
+        // The band under the columns' names, round at the top only and flush
+        // with the rows, as wide: the two make one shape whatever tints the
+        // first row (HeroGPUI's own band, round at both ends, is left out by
+        // the recipe).
+        let band = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(rem * HEADER_REMS)
+            .rounded_t(theme::radius(cx))
+            .bg(theme::palette(cx).band);
+        div()
+            .relative()
+            .size_full()
+            .child(band)
+            .child(table.size_full())
     }
 }
 
-impl TableDelegate for PullTable {
-    fn columns_count(&self, _: &App) -> usize {
-        self.cols.len()
+/// The colours and sizes a row is drawn with, read from the theme once per
+/// render: the rows are built later, without it.
+struct Look {
+    tile: Pixels,
+    tile_radius: Pixels,
+    tiles: [Background; 3],
+    rarities: [Hsla; 3],
+    muted: Hsla,
+    /// How strongly a 4★ or 5★ row is tinted.
+    tint: f32,
+    /// The selected row's fill.
+    selected: Hsla,
+    /// A rate-up badge's text and fill: won, guaranteed, lost.
+    outcomes: [(Hsla, Hsla); 3],
+}
+
+impl Look {
+    fn new(rem: Pixels, cx: &App) -> Self {
+        let palette = theme::palette(cx);
+        let rarity = |r| theme::rarity(r, cx);
+        Self {
+            tile: rem * TILE_REMS,
+            tile_radius: theme::radius(cx),
+            tiles: [Rarity::Five, Rarity::Four, Rarity::Three].map(|r| theme::rarity_tile(r, cx)),
+            rarities: [Rarity::Five, Rarity::Four, Rarity::Three].map(rarity),
+            muted: cx.theme().colors.muted,
+            tint: if cx.theme().is_dark() { 0.24 } else { 0.16 },
+            selected: cx.theme().colors.default.color,
+            outcomes: [
+                theme::soft(palette.green),
+                theme::soft(rarity(Rarity::Five)),
+                theme::soft(palette.red),
+            ],
+        }
     }
 
-    fn rows_count(&self, _: &App) -> usize {
-        self.visible().len()
+    fn rarity(&self, rarity: Rarity) -> Hsla {
+        self.rarities[model::rarity_ix(rarity)]
+    }
+}
+
+/// The page's rows, kept for the table to build those on screen.
+struct Rows {
+    /// The key of the row selected.
+    selected: Option<SharedString>,
+    analysis: Option<Arc<Analysis>>,
+    pool: Option<Pool>,
+    /// Indices into the pool's pulls, in the order shown.
+    page: Vec<usize>,
+    rolls: Rc<Vec<Option<u32>>>,
+    banner_labels: Rc<Vec<String>>,
+    cols: Vec<Col>,
+    images: Arc<Images>,
+    look: Look,
+}
+
+impl Rows {
+    fn pull(&self, ix: usize) -> Option<(&Pull, Option<u32>)> {
+        let at = *self.page.get(ix)?;
+        let pool = self.analysis.as_ref()?.pool(self.pool?)?;
+        Some((pool.pulls.get(at)?, self.rolls.get(at).copied().flatten()))
     }
 
-    fn column(&self, col_ix: usize, _: &App) -> Column {
-        let col = self.col(col_ix);
-        // Every column sorts; the header shows the current sort, kept here so
-        // it survives `TableState::refresh`, which reads the columns again.
-        let sort = match self.sort {
-            Some((sorted, sort)) if sorted == col => sort,
-            _ => ColumnSort::Default,
+    /// A row's key: its wish's id, which stays when the filters change.
+    fn key(&self, ix: usize) -> SharedString {
+        self.pull(ix)
+            .map(|(pull, _)| pull.wish.id.to_string().into())
+            .unwrap_or_else(|| format!("row-{ix}").into())
+    }
+
+    fn row(&self, ix: usize) -> TableRow {
+        let Some((pull, roll)) = self.pull(ix) else {
+            return TableRow::new(Vec::new());
         };
-        let column = Column::new(col.key(), col.name()).sort(sort);
-        // The rows are taller than any of the kit's sizes, whose padding is
-        // then the narrow default: every column keeps the large one.
-        let mut paddings = Size::Large.table_cell_padding();
-        if col == Col::Item {
-            paddings.left = self.rem * FIRST_PADDING_REMS;
-        }
-        let column = column.width(self.width(col)).paddings(paddings);
-        match col {
-            Col::Pity | Col::Roll => column.text_right(),
-            _ => column,
-        }
-    }
-
-    /// The header row on the band, a pixel shorter than the row it holds:
-    /// the kit's rule under that row is cut, the band's edge enough. The band
-    /// is round at the top only, so it and the rows under it, as wide, make
-    /// one shape whatever tints the first row. A short rule stands between
-    /// two columns' names, as in HeroUI's tables.
-    fn render_header(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> Stateful<Div> {
-        let theme = cx.theme();
-        let height = self.rem * HEADER_REMS;
-        let rule = px(RULE_PX);
-        let mut x = Pixels::ZERO;
-        let mut rules = Vec::new();
-        for col in self.cols.iter().rev().skip(1).rev() {
-            x += self.width(*col);
-            rules.push(
-                div()
-                    .absolute()
-                    .left(x - px(0.5))
-                    .top((height - rule) / 2.)
-                    .w(px(1.))
-                    .h(rule)
-                    .bg(theme.border),
-            );
-        }
-        div()
-            .id("header")
-            .relative()
-            .h(height - px(1.))
-            .rounded_t(theme.radius)
-            .bg(theme::palette(cx).band)
-            .children(rules)
-    }
-
-    /// A column's name: 12 px medium, in the header's grey.
-    fn render_th(
-        &mut self,
-        col_ix: usize,
-        _: &mut Window,
-        _: &mut Context<TableState<Self>>,
-    ) -> impl IntoElement {
-        div()
-            .w_full()
-            .text_xs()
-            .font_weight(FontWeight::MEDIUM)
-            .child(self.col(col_ix).name())
-    }
-
-    fn perform_sort(
-        &mut self,
-        col_ix: usize,
-        sort: ColumnSort,
-        _: &mut Window,
-        _: &mut Context<TableState<Self>>,
-    ) {
-        self.sort = Some((self.col(col_ix), sort));
-        self.resorted = true;
-        self.paging.page = 0;
-        self.arrange();
-    }
-
-    /// Rows are keyed by wish id, which stays stable when filters change.
-    /// A 4★ or 5★ row is tinted with its rarity from the left, fading out,
-    /// as on paimon.moe, so they stand out in a run of 3★.
-    fn render_tr(
-        &mut self,
-        row_ix: usize,
-        _: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> Stateful<Div> {
-        let Some(pull) = self.pull(row_ix) else {
-            return div().id(("row", row_ix));
-        };
+        let look = &self.look;
         let rarity = pull.wish.rarity;
-        let strength = if cx.theme().is_dark() { 0.24 } else { 0.16 };
-        div().id(SharedString::from(pull.wish.id.to_string())).when(
-            rarity != Rarity::Three,
-            |this| {
-                let color = theme::rarity(rarity, cx);
-                this.bg(linear_gradient(
+        let key = self.key(ix);
+        let selected = self.selected.as_ref() == Some(&key);
+        let cells = self.cols.iter().enumerate().map(|(position, col)| {
+            let text = model::cell(pull, *col, &self.banner_labels, roll);
+            let content = self.content(pull, *col, text.clone());
+            // A 4★ or 5★ row is tinted with its rarity from the left, fading
+            // out over its first two cells, as on paimon.moe, so they stand
+            // out in a run of 3★.
+            let tint = (rarity != Rarity::Three && position < 2).then(|| {
+                let color = look.rarity(rarity);
+                let (from, to) = if position == 0 {
+                    (1., 0.45)
+                } else {
+                    (0.45, 0.)
+                };
+                linear_gradient(
                     90.,
-                    linear_color_stop(color.opacity(strength), 0.),
-                    linear_color_stop(color.opacity(0.), 1.),
-                ))
-            },
-        )
+                    linear_color_stop(color.opacity(look.tint * from), 0.),
+                    linear_color_stop(color.opacity(look.tint * to), 1.),
+                )
+            });
+            let cell = div()
+                .size_full()
+                .h_flex()
+                .px(px(CELL_PADDING))
+                .when(selected, |this| this.bg(look.selected))
+                .when_some(tint.filter(|_| !selected), |this, tint| this.bg(tint))
+                .when(matches!(col, Col::Pity | Col::Roll), |this| {
+                    this.justify_end()
+                })
+                .child(content.min_w_0())
+                .into_any_element();
+            (SharedString::from(text), cell)
+        });
+        TableRow::from_labeled_cells(cells.collect::<Vec<_>>()).key(key)
     }
 
-    fn render_td(
-        &mut self,
-        row_ix: usize,
-        col_ix: usize,
-        _: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> impl IntoElement {
-        let text = self.text(row_ix, col_ix);
-        let Some(pull) = self.pull(row_ix) else {
-            return div();
-        };
+    fn content(&self, pull: &Pull, col: Col, text: String) -> gpui::Div {
+        let look = &self.look;
         let rarity = pull.wish.rarity;
-        let muted = cx.theme().muted_foreground;
-        let content = match self.col(col_ix) {
+        match col {
             // The icon has its own slot so names stay aligned without one.
             Col::Item => div()
+                .flex_1()
                 .h_flex()
                 .gap_3()
-                .child(item_tile(
-                    pull.wish.rarity,
-                    self.images.item(&pull.wish),
-                    rems(TILE_REMS),
-                    cx,
-                ))
+                .child(tile(look, rarity, self.images.item(&pull.wish)))
                 .child(
                     div()
                         .truncate()
                         .when(rarity != Rarity::Three, |this| {
-                            this.text_color(theme::rarity(rarity, cx))
+                            this.text_color(look.rarity(rarity))
                                 .font_weight(FontWeight::SEMIBOLD)
                         })
                         .child(text),
                 ),
             Col::Kind => div()
+                .flex_1()
                 .h_flex()
                 .gap_1p5()
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme::rarity(rarity, cx))
+                        .text_color(look.rarity(rarity))
                         .child(format!("{}★", rarity.stars())),
                 )
                 .child(
                     div()
                         .truncate()
-                        .text_color(muted)
+                        .text_color(look.muted)
                         .children(model::kind(pull.wish.item_type)),
                 ),
             Col::RateUp => match pull.rate_up.map(|r| r.outcome()) {
-                Some(outcome) => div().h_flex().child(outcome_badge(outcome, cx)),
+                Some(outcome) => div().h_flex().child(outcome_badge(outcome, look)),
                 None => div(),
             },
-            Col::Banner | Col::Roll | Col::Time => div().truncate().text_color(muted).child(text),
+            Col::Banner | Col::Roll | Col::Time => div()
+                .flex_1()
+                .truncate()
+                .text_color(look.muted)
+                .when(col == Col::Roll, |this| this.text_right())
+                .child(text),
             Col::Pity => div().child(text),
-        };
-        // Centred in the row's height; full width, so a right-aligned
-        // column's text reaches the right.
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .child(content.flex_1().min_w_0())
-    }
-
-    fn cell_label(&self, row_ix: usize, col_ix: usize, _: &App) -> Option<SharedString> {
-        Some(self.text(row_ix, col_ix).into())
-    }
-
-    fn cell_text(&self, row_ix: usize, col_ix: usize, _: &App) -> String {
-        self.text(row_ix, col_ix)
-    }
-
-    fn render_empty(
-        &mut self,
-        _: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> impl IntoElement {
-        div()
-            .size_full()
-            .v_flex()
-            .items_center()
-            .justify_center()
-            .text_sm()
-            .text_color(cx.theme().muted_foreground)
-            .child(t!("history-no-match"))
+        }
     }
 }
 
-impl super::HistoryView {
-    /// Sizes the table's columns to its width on screen.
-    pub(super) fn set_table_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
-        self.table.update(cx, |table, cx| {
-            if table.delegate_mut().set_available_width(width) {
-                table.refresh(cx);
-            }
-        });
-    }
+/// An item's icon on its rarity tile, or the bare tile while it has none.
+fn tile(look: &Look, rarity: Rarity, icon: Option<ImageSource>) -> AnyElement {
+    div()
+        .size(look.tile)
+        .flex_shrink_0()
+        .rounded(look.tile_radius)
+        .bg(look.tiles[model::rarity_ix(rarity)])
+        .children(icon.map(|icon| img(icon).size_full()))
+        .into_any_element()
+}
 
+/// A wish's 5★ or 4★ rate-up result as a soft badge: won green, guaranteed
+/// gold, lost red (`wish_ui::outcome_badge`'s, drawn without the theme).
+fn outcome_badge(outcome: RateUpOutcome, look: &Look) -> gpui::Div {
+    let (text, fill) = match outcome {
+        RateUpOutcome::Won => look.outcomes[0],
+        RateUpOutcome::Guaranteed => look.outcomes[1],
+        RateUpOutcome::Lost | RateUpOutcome::LostWhileGuaranteed => look.outcomes[2],
+    };
+    div()
+        .px_2()
+        .py_0p5()
+        .rounded_full()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(text)
+        .bg(fill)
+        .child(format::outcome(outcome))
+}
+
+impl super::HistoryView {
     /// Shows page `page` (from 0) of the wish table.
     pub(super) fn set_page(&mut self, page: usize, cx: &mut Context<Self>) {
+        self.selected = None;
         self.selected_manual = None;
-        self.table.update(cx, |table, cx| {
-            table.delegate_mut().set_page(page);
-            table.clear_selection(cx);
-            table.scroll_to_row(0, cx);
-            table.refresh(cx);
-        });
+        self.table.set_page(page);
         cx.notify();
     }
 
     pub(super) fn set_page_size(&mut self, page_size: usize, cx: &mut Context<Self>) {
+        self.selected = None;
         self.selected_manual = None;
-        self.table.update(cx, |table, cx| {
-            table.delegate_mut().set_page_size(page_size);
-            table.clear_selection(cx);
-            table.refresh(cx);
-        });
+        self.table.set_page_size(page_size);
+        cx.notify();
+    }
+
+    /// Selects the row with `key` (its wish's id), or none.
+    pub(super) fn select_row(&mut self, key: Option<SharedString>, cx: &mut Context<Self>) {
+        self.selected_manual = key.as_deref().and_then(|key| self.table.manual_wish(key));
+        self.selected = key;
         cx.notify();
     }
 
     /// Under the table: the page size, which rows are shown, and the pages.
     pub(super) fn render_pager(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let table = self.table.read(cx).delegate();
+        let table = &self.table;
         let (paging, pages, total) = (table.paging(), table.pages(), table.row_total());
         let (page, size) = (paging.page, paging.size);
         let shown = paging.shown(total);
@@ -491,23 +543,18 @@ impl super::HistoryView {
             .px_4()
             .py_3()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(theme.colors.border)
             .text_sm()
             .child(
                 div()
                     .h_flex()
                     .items_center()
                     .gap_3()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(t!("history-rows-per-page"))
                     .child(sizes),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .text_color(theme.muted_foreground)
-                    .child(shown),
-            )
+            .child(div().flex_1().text_color(theme.colors.muted).child(shown))
             // One page needs no navigation.
             .when(pages > 1, |this| {
                 this.child(
@@ -519,5 +566,18 @@ impl super::HistoryView {
                         })),
                 )
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_columns_fit_beside_the_sidebar() {
+        let mut table = PullTable::new();
+        table.cols = Col::of(Pool::CharacterEvent);
+        let total: f32 = table.cols.iter().map(|col| table.base_rems(*col)).sum();
+        assert!((total - 60.25).abs() < 1e-3, "{total}");
     }
 }

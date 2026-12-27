@@ -110,11 +110,12 @@ mod features;
 pub mod shell;
 mod startup_error;
 
-use gpui_kit::{
+use gpui::{
     App, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 
 pub use app::{AppAssets, ImageDownloads, Library, Services, Session};
+pub use features::settings::SettingsTab;
 pub use shell::{
     ArchivePage, ChroniclePage, Feature, ImportFile, ImportFromGame, ImportGood, OverviewTab, Page,
     Quit, Shell, SyncFromHoyolab, ToggleSidebar, WishPage,
@@ -141,11 +142,10 @@ pub(crate) const SIDEBAR_KEYS: &str = "⌘B";
 #[cfg(not(target_os = "macos"))]
 pub(crate) const SIDEBAR_KEYS: &str = "Ctrl+B";
 
-/// Initialises GPUI Kit, then the app's key bindings and menus.
+/// Initialises the design system (HeroGPUI's themes, the typeface), then
+/// the app's key bindings and menus.
 pub fn init(cx: &mut App) {
-    gpui_kit::init(cx);
     wish_ui::init(cx);
-    gpui_kit::component::set_locale(wish_core::i18n::language().code());
 
     // Keys first: menus read the keymap when they are set.
     let [import, quit, sidebar] = KEYS;
@@ -176,13 +176,13 @@ fn set_menus(cx: &mut App) {
     }]);
 }
 
-/// Puts the whole interface in `language`: the app's texts, GPUI Kit's own,
+/// Puts the whole interface in `language`: the app's texts, HeroGPUI's own,
 /// the menus, and every window drawn again. Pages that work text out ahead
 /// of a render do it again when the library notifies, which the change of
 /// setting that calls this does.
 pub(crate) fn apply_language(language: wish_core::i18n::Language, cx: &mut App) {
     wish_core::i18n::set_language(language);
-    gpui_kit::component::set_locale(language.code());
+    wish_ui::set_language(language.code(), cx);
     set_menus(cx);
     cx.refresh_windows();
 }

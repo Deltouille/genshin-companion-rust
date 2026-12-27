@@ -1,28 +1,30 @@
-//! A drawer: a panel at the right of the page, its whole height, over a veil.
+//! A drawer: a panel at the right of the window, its whole height, over a
+//! veil covering the window (the sidebar and the navbar too).
 //! It slides in, and out again when closed (its Done button, the cross,
 //! Escape, or a click on the veil). The archive's filters and the planner's
 //! Battle Pass open in one.
 //!
-//! The app's own rather than GPUI Kit's `Sheet`, which has no exit animation.
-//! It is drawn from its owner's state ([`DrawerState`]), so a click shows at
+//! The app's own rather than HeroGPUI's `Drawer`, which a page would have
+//! to open and close through its own state; this one keeps the slide the
+//! filters had. It is drawn from its owner's state ([`DrawerState`]), so a click shows at
 //! once; the owner closes it in two steps, [`DrawerState::Closing`] then,
 //! [`drawer_slide`] later, [`DrawerState::Closed`].
 
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::IconName;
+use crate::ScrollExt as _;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     Animation, AnimationExt as _, AnyElement, App, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, RenderOnce,
-    SharedString, Styled as _, Window, deferred, div, ease_out_quint, rems,
+    SharedString, Styled as _, Window, anchored, deferred, div, ease_out_quint, point, px, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 
-use super::controls::{ButtonExt as _, icon_button};
+use super::controls::icon_button;
 
 /// Whether a drawer shows: sliding in and open, or sliding out before it goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,8 +48,9 @@ pub fn drawer_slide(cx: &App) -> Duration {
     }
 }
 
-/// Above the page, under the dialogs (GPUI Kit's start at 10).
-const PRIORITY: usize = 5;
+/// Painted after the page at HeroGPUI's overlay priority: a list opened in
+/// the drawer, and a dialog opened over it, come after it and draw on top.
+const PRIORITY: usize = 0;
 
 /// What the drawer's buttons and veil call to close it.
 pub type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -113,7 +116,7 @@ impl Drawer {
 }
 
 impl RenderOnce for Drawer {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let highlight = crate::theme::palette(cx).highlight;
         let closing = self.state == DrawerState::Closing;
@@ -137,7 +140,7 @@ impl RenderOnce for Drawer {
             .id(SharedString::from(format!("{id}-veil")))
             .absolute()
             .inset_0()
-            .bg(theme.overlay)
+            .bg(theme.colors.backdrop)
             .on_mouse_down(MouseButton::Left, {
                 let close = close.clone();
                 move |_, window, cx| close(window, cx)
@@ -156,10 +159,10 @@ impl RenderOnce for Drawer {
             .right_0()
             .w(rems(width))
             .v_flex()
-            .bg(theme.group_box)
-            .text_color(theme.foreground)
+            .bg(theme.colors.surface.background)
+            .text_color(theme.colors.foreground)
             .border_l_1()
-            .border_color(theme.border)
+            .border_color(theme.colors.border)
             .shadow_xl()
             // Clicks inside stay inside; Escape closes it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -215,13 +218,26 @@ impl RenderOnce for Drawer {
                         .px_5()
                         .py_4()
                         .border_t_1()
-                        .border_color(theme.border)
+                        .border_color(theme.colors.border)
                         .children(self.footer),
                 )
             })
             .with_animation(SharedString::from(slide), animation, move |this, delta| {
                 this.right(rems(-width * (1. - shown(delta))))
             });
-        deferred(div().absolute().inset_0().child(veil).child(panel)).with_priority(PRIORITY)
+        // Over the whole window (the sidebar and the navbar too), wherever its
+        // owner sits: at the window's origin, as large as the window.
+        let viewport = window.viewport_size();
+        deferred(
+            anchored().position(point(px(0.), px(0.))).child(
+                div()
+                    .relative()
+                    .w(viewport.width)
+                    .h(viewport.height)
+                    .child(veil)
+                    .child(panel),
+            ),
+        )
+        .with_priority(PRIORITY)
     }
 }

@@ -22,7 +22,7 @@ Read [overview.md](overview.md) first. Then the page for the part you are changi
 | [images.md](images.md) | The game's images: never shipped, where each comes from, the cache, the downloader |
 | [i18n.md](i18n.md) | Texts in every language (Fluent), the game's own texts, the checks |
 | [ui.md](ui.md) | `wish-ui`, the design system: the look and the user's choices, components, charts |
-| [gpui.md](gpui.md) | GPUI and GPUI Kit as this project uses them, and their pitfalls |
+| [gpui.md](gpui.md) | GPUI and HeroGPUI as this project uses them, and their pitfalls |
 | [testing.md](testing.md) | The tests, their fixtures, the headless window tests, the screenshot tool, `wishctl` |
 | [ci-release.md](ci-release.md) | CI, the dependency audit, licences, making a release |
 | [recipes.md](recipes.md) | Step-by-step changes: a page, a feature, a migration, a setting, a text, an import source… |

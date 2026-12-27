@@ -1,7 +1,7 @@
 //! Moving between pages, and keeping the page shown in step with the
 //! account and its data.
 
-use gpui_kit::{App, Context};
+use gpui::{App, Context};
 use wish_core::model::{AccountId, Pool};
 
 use super::{ArchivePage, Feature, OverviewTab, Page, Shell, WishPage};

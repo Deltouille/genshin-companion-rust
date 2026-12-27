@@ -13,7 +13,7 @@ impl HoyolabSync {
                 div()
                     .h_flex()
                     .gap_2()
-                    .child(Spinner::new())
+                    .child(wish_ui::spinner())
                     .child(t!("hoyolab-asking")),
             )
             .child(
@@ -28,7 +28,7 @@ impl HoyolabSync {
 
     pub(super) fn render_preview(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let library = self.library.read(cx);
         let (busy, planner) = (library.is_busy(), library.planner().clone());
         let Step::Preview {
@@ -126,8 +126,7 @@ impl HoyolabSync {
                 .gap_3()
                 .text_sm()
                 .child(
-                    wish_ui::avatar(name, picture.clone().flatten(), gpui_kit::px(32.), cx)
-                        .text_sm(),
+                    wish_ui::avatar(name, picture.clone().flatten(), gpui::px(32.), cx).text_sm(),
                 )
                 .child(
                     div()
@@ -170,7 +169,7 @@ impl HoyolabSync {
                         .max_h(rems(18.))
                         .overflow_y_scrollbar()
                         .rounded(wish_ui::theme::inner_radius(cx))
-                        .bg(theme.muted)
+                        .bg(theme.colors.default.color)
                         .child(div().v_flex().gap_0p5().p_3().text_sm().children(lines)),
                 )
             })

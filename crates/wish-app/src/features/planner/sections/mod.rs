@@ -7,7 +7,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::{App, Pixels, Window};
+use gpui::{App, Pixels, Window};
 use wish_core::planner::{CustomItem, PlannerData, ResinOptions};
 
 use crate::app::images::Images;

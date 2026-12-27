@@ -1,10 +1,10 @@
 //! Figures: a stat tile, a big number, a label, a stat block.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{
+use crate::StyledExt as _;
+use gpui::{
     App, Div, FontWeight, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
+use herogpui::theme::ActiveTheme as _;
 
 /// A recessed tile inside a card, holding one figure: a label and its
 /// detail on the left, the value large on the right (paimon.moe's counter).
@@ -23,7 +23,7 @@ pub fn stat_tile(
         .px_4()
         .py_3()
         .rounded(crate::theme::inner_radius(cx))
-        .bg(theme.muted)
+        .bg(theme.colors.default.color)
         .child(
             div()
                 .v_flex()
@@ -31,12 +31,7 @@ pub fn stat_tile(
                 .min_w_0()
                 .gap_0p5()
                 .child(div().h_flex().gap_2().child(label))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(detail),
-                ),
+                .child(div().text_sm().text_color(theme.colors.muted).child(detail)),
         )
         .child(value)
 }
@@ -54,7 +49,7 @@ pub fn big_number(value: impl Into<SharedString>, color: Hsla) -> Div {
 pub fn stat_label(label: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .text_xs()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.theme().colors.muted)
         .child(label.into())
 }
 
@@ -74,7 +69,7 @@ pub fn stat(
         .child(
             div()
                 .text_sm()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.theme().colors.muted)
                 .child(description),
         )
 }

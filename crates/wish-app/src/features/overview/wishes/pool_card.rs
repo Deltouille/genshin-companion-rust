@@ -2,19 +2,19 @@
 //! draws it, then the banner type in detail (`details.rs`), so everything
 //! about one banner type is in one place.
 
-use gpui_kit::base::StyledExt as _;
+use wish_ui::StyledExt as _;
 
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
-use gpui_kit::{
+use gpui::{
     App, ClickEvent, Div, FontWeight, ImageSource, ParentElement as _, SharedString, Styled as _,
     Window, div, img,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::data::GameData;
 use wish_core::engine::{Counters, PoolAnalysis};
 use wish_core::model::Rarity;
+use wish_ui::{Icon, IconName};
 
 use super::details::{five_star_pills, stats_table};
-use wish_ui::ButtonExt as _;
 use wish_ui::pool_icon;
 use wish_ui::{badge, big_number, card, icon_button, stat_tile};
 use wish_ui::{format, theme};
@@ -58,7 +58,11 @@ pub(super) fn pool_card(
         if guaranteed {
             badge(t!("overview-guaranteed"), theme::soft(color), cx)
         } else {
-            badge(text, (theme.muted_foreground, theme.group_box), cx)
+            badge(
+                text,
+                (theme.colors.muted, theme.colors.surface.background),
+                cx,
+            )
         }
     };
     // The odds of the next item sit by its label, leaving the right side
@@ -72,7 +76,7 @@ pub(super) fn pool_card(
         .child(
             Icon::new(pool_icon(pool.pool))
                 .size_5()
-                .text_color(theme.primary),
+                .text_color(theme.colors.accent.color),
         )
         .child(
             div()
@@ -88,7 +92,7 @@ pub(super) fn pool_card(
                 .children(latest.map(|banner| {
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .truncate()
                         .child(banner)
                 })),
@@ -135,7 +139,7 @@ pub(super) fn pool_card(
                 .child(
                     Icon::new(IconName::TriangleAlert)
                         .small()
-                        .text_color(theme.warning),
+                        .text_color(theme.colors.warning.color),
                 )
                 .child(div().flex_1().min_w_0().child(note))
         }));
@@ -155,7 +159,7 @@ pub(super) fn pool_card(
                 .h_flex()
                 .gap_1p5()
                 .text_sm()
-                .text_color(theme.muted_foreground)
+                .text_color(theme.colors.muted)
                 .children(primogem.map(|primogem| img(primogem).size_4()))
                 .child(t!("overview-primogems", count = format::primogems(total))),
         );

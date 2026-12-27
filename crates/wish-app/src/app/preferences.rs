@@ -11,7 +11,7 @@
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
-use gpui_kit::{AppContext as _, Context, SharedString, Task};
+use gpui::{AppContext as _, Context, SharedString, Task};
 use std::path::PathBuf;
 use wish_core::AppPaths;
 use wish_core::i18n::Language;

@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use wish_core::service::lock;
 
 use futures_channel::mpsc::UnboundedSender;
-use gpui_kit::ImageSource;
+use gpui::ImageSource;
 use wish_core::data::Banner;
 use wish_core::images::{self, ItemIcons, Remote};
 use wish_core::model::Wish;

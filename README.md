@@ -127,7 +127,7 @@ game's own pages show, but using it is your call.
 
 ## Building from source
 
-You need a recent stable Rust (edition 2024).
+You need Rust 1.100 or newer (edition 2024; `rust-toolchain.toml` pins the version the releases are built with).
 
 ```sh
 cargo run --release -p wish-app
@@ -200,8 +200,9 @@ tests catch a missing or extra text in any language. To add a language, see
   [AnimeGameData](https://gitlab.com/Dimbreath/AnimeGameData) for the EXP tables.
 - [UIGF](https://uigf.org) and [GOOD](https://frzyc.github.io/genshin-optimizer/#/doc), the formats it reads and
   writes.
-- [GPUI Kit](https://gpui-kit.com) (Apache License 2.0), [Inter](https://rsms.me/inter/)
-  (SIL Open Font License 1.1) and [Lucide](https://lucide.dev) icons (ISC License).
+- [HeroGPUI](https://github.com/Porabuild/HeroGPUI), HeroUI v3's components on [GPUI](https://www.gpui.rs)
+  (Apache License 2.0), [Inter](https://rsms.me/inter/) (SIL Open Font License 1.1) and [Lucide](https://lucide.dev)
+  icons (ISC License).
 
 The full notices are in [`crates/wish-app/licenses/`](crates/wish-app/licenses) and on the app's Credits page, along
 with the licence of every open-source crate the app is built with.

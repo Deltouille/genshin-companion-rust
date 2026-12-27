@@ -10,13 +10,14 @@ mod page;
 
 use std::collections::BTreeSet;
 
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::{
+use gpui::{
     AppContext as _, Context, Entity, FocusHandle, IntoElement, Render, Subscription, Window,
 };
 use wish_core::planner::Level;
+use wish_ui::{InputEvent, InputState};
+use wish_ui::{SliderEvent, SliderState};
 
+use super::card_rows::CardRows;
 use super::{Sort, filters, level_options};
 use crate::app::{Library, Session};
 use wish_ui::{PickerEvent, PickerState};
@@ -41,6 +42,8 @@ pub struct CharactersView {
     /// The filter drawer, and what has the keyboard while it is open.
     drawer: wish_ui::DrawerState,
     drawer_focus: FocusHandle,
+    /// The list's cards, only the rows near the window built.
+    cards: CardRows,
     /// The character whose page is open (a genshin-db key).
     open: Option<String>,
     /// An index into [`Level::steps`]: the level the stats are shown at.
@@ -124,6 +127,7 @@ impl CharactersView {
             reversed: false,
             drawer: wish_ui::DrawerState::default(),
             drawer_focus: cx.focus_handle(),
+            cards: CardRows::default(),
             open: None,
             level,
             talent_level,

@@ -1,190 +1,224 @@
-//! The app's buttons, fields, chips and dialog footers, at the kit's medium
-//! size (32 px, 14 px text), shaped as HeroUI's: pill buttons and chips, white
-//! fields edged by a hairline.
+//! The app's buttons and chips: HeroGPUI's `Button` (HeroUI's pill, its
+//! keyboard, focus ring and accessibility), at 32 px with 14 px medium text.
 //!
-//! These builders return the kit's own `Button` (and `Input`), keeping their
-//! keyboard, focus and accessibility behaviour and their size, with the app's
-//! shape, weight and colours: use them instead of `Button::new`. For a choice
-//! in a list, use [`super::picker`], not the kit's `Select`.
+//! [`Button`] keeps the builders the pages use (`label`, `icon`, `on_click`,
+//! `primary`, `tooltip`…) and turns them into HeroGPUI's at render, so the
+//! pages don't follow HeroGPUI's renames. For a choice in a list, use
+//! [`super::picker`]; for a text field, [`super::input`].
 //!
-//! They also show the pointing hand over what can be clicked, as a web page
-//! does: the kit gives every button but a link the arrow.
+//! Everything clickable shows the pointing hand (HeroGPUI's
+//! `cursor_interactive`), and an unavailable button the arrow.
 
-use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::component::dialog::{Dialog, DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, WindowExt as _};
-use gpui_kit::{
-    App, ElementId, Entity, FontWeight, Hsla, ParentElement as _, SharedString, Styled as _, Window,
+use gpui::{
+    AnyElement, App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement,
+    RenderOnce, SharedString, StyleRefinement, Styled, Window, px,
 };
-use std::cell::Cell;
-use std::rc::Rc;
+use herogpui::core::element_id;
+use herogpui::theme::ActiveTheme as _;
+use herogpui::{Size, Tooltip, Variant};
 
-use gpui_kit::assets::IconName;
+use crate::{Icon, IconName};
 
-/// A button: a 32 px pill with medium 14 px text, on a grey fill (the `button.*` tokens). Chain the kit's builders on it: `.primary()` (the accent),
-/// `.danger()`, `.label()`, `.icon()`, `.on_click()`; without fill, [`ButtonExt::quiet`]
-/// (never the kit's `.ghost()`).
-///
-/// Give it a label: an icon-only button is an [`icon_button`].
+/// A button: a 32 px pill with medium 14 px text, on the grey `default`
+/// fill. `.primary()` puts it on the accent, `.danger()` on red, [`Button::quiet`]
+/// takes the fill away. Give it a label: an icon-only button is an
+/// [`icon_button`].
 pub fn button(id: impl Into<ElementId>) -> Button {
-    button_style(Button::new(id))
+    Button::new(id)
 }
 
-/// Gives a button the kit builds itself, such as a dialog's close button, the
-/// look of [`button`].
-pub fn button_style(button: Button) -> Button {
-    button
-        // A little more room than the kit's for the labels; a pill, as
-        // HeroUI's buttons.
-        .px_4()
-        .rounded_full()
-        .font_weight(FontWeight::MEDIUM)
-        .cursor_pointer()
+/// See [`button`].
+#[derive(IntoElement)]
+#[must_use = "a component draws only once it is a child of an element"]
+pub struct Button {
+    id: ElementId,
+    inner: herogpui::Button,
+    icon: Option<Icon>,
+    label: Option<SharedString>,
+    accessibility_label: Option<SharedString>,
+    tooltip: Option<SharedString>,
+    children: Vec<AnyElement>,
+    /// A text colour of its own (a quiet button's, a chip's).
+    text: Option<Hsla>,
 }
 
-/// The app's own states on the kit's buttons.
-pub trait ButtonExt {
-    /// Disables the button when `disabled`, with the arrow cursor. Use it in
-    /// place of the kit's `disabled` on the app's buttons: they point with a
-    /// hand, so one that can't be used now must show the arrow again.
-    fn unavailable(self, disabled: bool) -> Self;
-
-    /// A button without fill: a layer of its text colour when hovered, a
-    /// stronger one while pressed. Use it in place of the kit's `ghost`, which
-    /// presses with the filled buttons' colour, a flash that hides the text
-    /// on a dark surface.
-    fn quiet(self, cx: &App) -> Self;
-
-    /// [`ButtonExt::quiet`] on a surface of its own, with text, hover and
-    /// pressed layers of `text`: the sidebar.
-    fn quiet_in(self, text: Hsla, cx: &App) -> Self;
-}
-
-impl ButtonExt for Button {
-    fn unavailable(self, disabled: bool) -> Self {
-        let button = self.disabled(disabled);
-        if disabled {
-            button.cursor_default()
-        } else {
-            button
+impl Button {
+    fn new(id: impl Into<ElementId>) -> Self {
+        let id = id.into();
+        Self {
+            inner: herogpui::Button::new(id.clone())
+                .size(Size::Sm)
+                .variant(Variant::Tertiary)
+                // A little more room than HeroUI's small button for the labels.
+                .padding_x(px(16.))
+                .font_weight(FontWeight::MEDIUM),
+            id,
+            icon: None,
+            label: None,
+            accessibility_label: None,
+            tooltip: None,
+            children: Vec::new(),
+            text: None,
         }
     }
 
-    fn quiet(self, cx: &App) -> Self {
-        self.quiet_in(cx.theme().secondary_foreground, cx)
+    /// The text on it.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
     }
 
-    fn quiet_in(self, text: Hsla, cx: &App) -> Self {
-        let theme = cx.theme();
-        // The kit's ghost hover (the `accent` layer, half of it in the dark
-        // theme); pressed, the state layer of Material 3.
-        let hover = text.opacity(if theme.mode.is_dark() { 0.04 } else { 0.08 });
-        self.custom(
-            ButtonCustomVariant::new(cx)
-                .color(theme.transparent)
-                .foreground(text)
-                .hover(hover)
-                .active(text.opacity(0.12)),
-        )
+    /// An icon before the label.
+    pub fn icon(mut self, icon: impl Into<Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
+    }
+
+    /// What a press (or Enter and Space with the focus on it) does.
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.inner = self.inner.on_press(handler);
+        self
+    }
+
+    /// On the accent: the page's main action.
+    pub fn primary(mut self) -> Self {
+        self.inner = self.inner.variant(Variant::Primary);
+        self
+    }
+
+    /// On red: an action that removes something.
+    pub fn danger(mut self) -> Self {
+        self.inner = self.inner.variant(Variant::Danger);
+        self
+    }
+
+    /// Edged instead of filled.
+    pub fn outline(mut self) -> Self {
+        self.inner = self.inner.variant(Variant::Outline);
+        self
+    }
+
+    /// 28 px, with 12 px text, in a dense row.
+    pub fn small(mut self) -> Self {
+        self.inner = self
+            .inner
+            .height(px(28.))
+            .padding_x(px(12.))
+            .text_size(px(12.));
+        self
+    }
+
+    /// Shows a spinner and takes no press while `loading`.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.inner = self.inner.is_pending(loading);
+        self
+    }
+
+    /// What it does, for assistive technology (its label by default).
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// A tooltip with `text` on hover and focus.
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
+        self
+    }
+
+    /// Disables the button when `disabled`: dimmed, no press, the arrow
+    /// cursor.
+    pub fn unavailable(mut self, disabled: bool) -> Self {
+        self.inner = self.inner.is_disabled(disabled);
+        self
+    }
+
+    /// A button without fill: a layer of its text colour when hovered.
+    pub fn quiet(self, cx: &App) -> Self {
+        let text = cx.theme().colors.foreground;
+        self.quiet_in(text, cx)
+    }
+
+    /// [`Button::quiet`] on a surface of its own, with text and hover layers
+    /// of `text`: the sidebar.
+    pub fn quiet_in(mut self, text: Hsla, cx: &App) -> Self {
+        let hover = text.opacity(if cx.theme().is_dark() { 0.06 } else { 0.08 });
+        self.inner = self.inner.variant(Variant::Ghost).hover_bg(hover);
+        self.text = Some(text);
+        self
+    }
+
+    /// Its own fill, text and hover colours (a chip, a sidebar entry).
+    pub fn colors(mut self, fill: Hsla, text: Hsla, hover: Hsla) -> Self {
+        self.inner = self.inner.variant(Variant::Ghost).bg(fill).hover_bg(hover);
+        self.text = Some(text);
+        self
+    }
+
+    /// As wide as the row gives it.
+    pub fn full_width(mut self) -> Self {
+        self.inner = self.inner.full_width(true);
+        self
+    }
+
+    /// A square holding only its icon.
+    fn icon_only(mut self) -> Self {
+        self.inner = self.inner.is_icon_only(true).padding_x(px(0.));
+        self
     }
 }
 
-/// A dialog's footer with the app's buttons: Cancel, which closes the dialog,
-/// then `action`, which runs the dialog's `on_ok` (`button(…).primary()`).
-/// Enter runs `on_ok` too (the kit binds it to the dialog's Confirm), so a
-/// dialog that removes or replaces data uses [`confirm_destructive`] instead.
-pub fn dialog_footer(action: Button) -> DialogFooter {
-    DialogFooter::new()
-        .child(DialogClose::new().trigger(|close| button_style(close).label(t!("ui-cancel"))))
-        .child(DialogAction::new().child(action))
+impl Styled for Button {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.inner.style()
+    }
 }
 
-/// Asks before something that removes or replaces data: `title`, what will
-/// happen (`description`), Cancel and a danger button labelled `action`,
-/// which runs `confirmed` and closes the dialog.
-///
-/// Cancel has the focus when the dialog opens, and Enter only closes it: a key
-/// pressed out of habit keeps the data. (The kit binds Enter to the dialog's
-/// Confirm, which an action in `on_ok` would run.) Escape closes it too, and a
-/// click outside doesn't: alert dialogs never close from the backdrop.
-pub fn confirm_destructive(
-    window: &mut Window,
-    cx: &mut App,
-    title: impl Into<SharedString>,
-    description: impl Into<SharedString>,
-    action: impl Into<SharedString>,
-    confirmed: impl Fn(&mut Window, &mut App) + 'static,
-) {
-    let (title, description, action) = (title.into(), description.into(), action.into());
-    let confirmed = Rc::new(confirmed);
-    let cancel = cx.focus_handle();
-    let focus_once = Cell::new(true);
-    window.open_alert_dialog(cx, move |alert, window, cx| {
-        if focus_once.replace(false) {
-            cancel.focus(window, cx);
+impl ParentElement for Button {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let Self {
+            id,
+            mut inner,
+            icon,
+            label,
+            accessibility_label,
+            tooltip,
+            children,
+            text,
+        } = self;
+        if let Some(name) = accessibility_label.or_else(|| label.clone()) {
+            inner = inner.aria_label(name);
         }
-        let (cancel, confirmed) = (cancel.clone(), confirmed.clone());
-        let alert = alert
-            .title(title.clone())
-            .description(description.clone())
-            .footer(
-                DialogFooter::new()
-                    .child(DialogClose::new().trigger(move |close| {
-                        button_style(close)
-                            .label(t!("ui-cancel"))
-                            .track_focus(&cancel)
-                    }))
-                    .child(button("confirm").danger().label(action.clone()).on_click(
-                        move |_, window, cx| {
-                            confirmed(window, cx);
-                            window.close_dialog(cx);
-                        },
-                    )),
-            )
-            // Enter: close, keeping everything.
-            .on_ok(|_, _, _| true);
-        dialog_surface(alert, cx)
-    });
+        // Its own text colour (a quiet button's) unless the caller gave one.
+        if let Some(text) = text
+            && inner.style().text.color.is_none()
+        {
+            inner = inner.text_color(text);
+        }
+        // HeroGPUI puts a `label` before the children: the icon goes first.
+        let inner = inner.children(icon).children(label).children(children);
+        match tooltip {
+            Some(text) => Tooltip::new(text)
+                .id(element_id::scoped(&id, "tooltip"))
+                .child(inner)
+                .into_any_element(),
+            None => inner.into_any_element(),
+        }
+    }
 }
 
-/// Opens a dialog on the app's dialog surface: white (the theme's
-/// `popover`) and without border, as HeroUI's modals. Use it in place of
-/// the kit's `window.open_dialog`, which paints dialogs with the page's
-/// colour and a border.
-pub fn open_dialog(
-    window: &mut Window,
-    cx: &mut App,
-    build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
-) {
-    window.open_dialog(cx, move |dialog, window, cx| {
-        let dialog = build(dialog, window, cx);
-        dialog_surface(dialog, cx)
-    });
-}
-
-/// The dialog surface on a kit dialog (or alert), over the kit's own.
-fn dialog_surface<D: gpui_kit::Styled>(dialog: D, cx: &App) -> D {
-    dialog.bg(cx.theme().popover).border_0()
-}
-
-/// A dialog the player types or picks values in: a click outside it doesn't
-/// close it, since that would lose what was entered without a word. Escape and
-/// Cancel still do. The kit's dialogs close on a click outside by default,
-/// which suits a preview or a list, not a form.
-pub fn form_dialog(dialog: Dialog) -> Dialog {
-    dialog.overlay_closable(false)
-}
-
-/// A dialog's footer with one button, `label`, which closes it.
-pub fn dialog_close_footer(label: impl Into<SharedString>) -> DialogFooter {
-    let label = label.into();
-    DialogFooter::new()
-        .child(DialogClose::new().trigger(move |close| button_style(close).label(label)))
-}
-
-/// A square button holding only an icon, as high as [`button`]. It has no
-/// visible text, so it needs an accessibility label and a tooltip.
+/// A round button holding only an icon, as high as [`button`]. It has no
+/// visible text, so it takes an accessibility label, which its tooltip shows
+/// too.
 pub fn icon_button(
     id: impl Into<ElementId>,
     icon: impl Into<Icon>,
@@ -193,25 +227,14 @@ pub fn icon_button(
     let label = label.into();
     Button::new(id)
         .icon(icon)
-        .rounded_full()
+        .icon_only()
         .accessibility_label(label.clone())
         .tooltip(label)
-        .cursor_pointer()
 }
 
-/// A text field: 32 px high, white (`Palette::field`) and edged by a hairline
-/// ring, so it reads on a white card and on the grey page alike.
-pub fn input(state: &Entity<InputState>, cx: &App) -> Input {
-    Input::new(state)
-        // As much room as a button's.
-        .px_4()
-        .bg(crate::theme::palette(cx).field)
-        .shadow(crate::theme::field_shadow(cx))
-}
-
-/// A filter that is on or off, as a chip: on, it is tinted
-/// with `color` and ticked; off, only outlined. The tick says the state as
-/// well as the colour does.
+/// A filter that is on or off, as a chip: on, it is tinted with `color` and
+/// ticked; off, only outlined. The tick says the state as well as the colour
+/// does.
 pub fn filter_chip(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -219,103 +242,21 @@ pub fn filter_chip(
     on: bool,
     cx: &App,
 ) -> Button {
-    // 32 px high; on, it is tinted and ticked; off, only outlined.
-    let theme = cx.theme();
-    let chip = Button::new(id)
-        .h_8()
-        .px_3()
-        .rounded_full()
-        .font_weight(FontWeight::MEDIUM)
-        .cursor_pointer()
-        .label(label)
-        .toggled(on);
+    let colors = &cx.theme().colors;
+    let chip = Button::new(id).padding(px(12.)).label(label);
     if on {
-        chip.custom(
-            ButtonCustomVariant::new(cx)
-                .color(color)
-                .foreground(color)
-                .hover(color.opacity(0.3))
-                .active(color.opacity(0.4)),
-        )
-        .icon(IconName::Check)
+        chip.colors(color.opacity(0.16), color, color.opacity(0.3))
+            .icon(IconName::Check)
     } else {
-        chip.outline()
-            .border_color(theme.border)
-            .text_color(theme.muted_foreground)
+        let (border, muted) = (colors.border, colors.muted);
+        chip.outline().border_color(border).text_color(muted)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::rc::Rc;
-    use std::sync::Arc;
-
-    use gpui_kit::component::{Root, WindowExt as _};
-    use gpui_kit::{
-        AppContext as _, Context, IntoElement, NoopTextSystem, Render, Styled as _, TestAppContext,
-        TestDispatcher, VisualTestContext, Window, div,
-    };
-
-    use super::confirm_destructive;
-
-    struct Page;
-
-    impl Render for Page {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full()
-        }
-    }
-
-    /// A window with a destructive confirmation open, and how many times its
-    /// action ran.
-    fn confirmation(cx: &mut TestAppContext) -> (&mut VisualTestContext, Rc<Cell<u32>>) {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            cx.set_reduce_motion(true);
-        });
-        let (_, cx) = cx.add_window_view(|window, cx| {
-            let page = cx.new(|_| Page);
-            Root::new(page, window, cx)
-        });
-        let ran = Rc::new(Cell::new(0));
-        let count = ran.clone();
-        cx.update(|window, cx| {
-            confirm_destructive(window, cx, "Remove?", "It goes.", "Remove", move |_, _| {
-                count.set(count.get() + 1)
-            })
-        });
-        cx.run_until_parked();
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        (cx, ran)
-    }
-
-    fn app() -> TestAppContext {
-        TestAppContext::build_with_text_system(
-            TestDispatcher::new(0),
-            None,
-            Arc::new(NoopTextSystem::new()),
-        )
-    }
-
-    #[test]
-    fn enter_in_a_destructive_confirmation_keeps_the_data() {
-        let mut app = app();
-        let (cx, ran) = confirmation(&mut app);
-        assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
-        cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
-        assert_eq!(ran.get(), 0, "Enter ran the destructive action");
-        assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
-    }
-
-    #[test]
-    fn escape_closes_a_destructive_confirmation() {
-        let mut app = app();
-        let (cx, ran) = confirmation(&mut app);
-        cx.simulate_keystrokes("escape");
-        cx.run_until_parked();
-        assert_eq!(ran.get(), 0);
-        assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+impl Button {
+    /// The room on each side of the label.
+    fn padding(mut self, x: gpui::Pixels) -> Self {
+        self.inner = self.inner.padding_x(x);
+        self
     }
 }

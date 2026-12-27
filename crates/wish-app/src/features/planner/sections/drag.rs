@@ -2,14 +2,15 @@
 //! header, a copy of it follows the pointer, and the card it is dropped on
 //! gives it its place (the order decides who gets the inventory first).
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, Context, Div, ImageSource, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Render, SharedString, Styled as _, Window, div, px, relative,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::Icon;
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 use wish_ui::{MaterialTile, badge, format};
 
 use super::super::model::{EntryModel, talent_names};
@@ -122,14 +123,10 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                     .h_flex()
                     .justify_between()
                     .text_sm()
+                    .child(div().text_color(theme.colors.muted).child(label.clone()))
                     .child(
                         div()
-                            .text_color(theme.muted_foreground)
-                            .child(label.clone()),
-                    )
-                    .child(
-                        div()
-                            .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(value.clone()),
                     ),
             )
@@ -140,7 +137,7 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                     .h(px(6.))
                     .my(px(5.))
                     .rounded_full()
-                    .bg(theme.primary.opacity(0.25))
+                    .bg(theme.colors.accent.color.opacity(0.25))
                     .child(
                         div()
                             .absolute()
@@ -149,7 +146,7 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                             .left(relative(*from))
                             .w(relative(to - from))
                             .rounded_full()
-                            .bg(theme.primary),
+                            .bg(theme.colors.accent.color),
                     ),
             )
     });
@@ -162,20 +159,24 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                 .crafted(*crafted)
         });
     let named = card.named.iter().map(|(label, done)| {
-        badge(label.clone(), (theme.foreground, theme.muted), cx)
-            .text_sm()
-            .when(*done, |this| this.opacity(0.35))
+        badge(
+            label.clone(),
+            (theme.colors.foreground, theme.colors.default.color),
+            cx,
+        )
+        .text_sm()
+        .when(*done, |this| this.opacity(0.35))
     });
     div()
         .w(card.width)
         .p_4()
         .v_flex()
         .gap_4()
-        .rounded(theme.radius_lg)
-        .bg(theme.group_box)
-        .text_color(theme.group_box_foreground)
+        .rounded(wish_ui::theme::surface_radius(cx))
+        .bg(theme.colors.surface.background)
+        .text_color(theme.colors.surface.foreground)
         .border_1()
-        .border_color(theme.primary)
+        .border_color(theme.colors.accent.color)
         .shadow_lg()
         .child(
             div()
@@ -185,7 +186,7 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                     Icon::new(IconName::GripVertical)
                         .size_4()
                         .flex_shrink_0()
-                        .text_color(theme.muted_foreground),
+                        .text_color(theme.colors.muted),
                 )
                 .child(card.picture.render(cx))
                 .child(
@@ -196,7 +197,7 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                         .child(
                             div()
                                 .text_lg()
-                                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
                                 .truncate()
                                 .child(card.name.clone()),
                         )
@@ -204,7 +205,7 @@ fn card_copy(card: &CardPreview, cx: &App) -> Div {
                             div()
                                 .text_sm()
                                 .truncate()
-                                .text_color(theme.muted_foreground)
+                                .text_color(theme.colors.muted)
                                 .child(detail)
                         })),
                 ),
@@ -227,7 +228,7 @@ pub(super) fn droppable(
     dragged: bool,
     actions: &Actions,
     cx: &App,
-) -> gpui_kit::Stateful<Div> {
+) -> gpui::Stateful<Div> {
     let dragged = cx.has_active_drag() && dragged;
     let drop_onto = actions.drop_onto.clone();
     card.id(SharedString::from(format!("plan-card-{id}")))
@@ -236,7 +237,7 @@ pub(super) fn droppable(
             if dragged.id == id {
                 style
             } else {
-                style.bg(cx.theme().primary.opacity(0.15))
+                style.bg(cx.theme().colors.accent.color.opacity(0.15))
             }
         })
         .on_drop(move |dragged: &DraggedEntry, _, cx| drop_onto(dragged.id, id, cx))

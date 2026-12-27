@@ -7,18 +7,19 @@
 //! has, to 90/90 with its talents to 10; a weapon from level 1 to its
 //! rarity's top.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, ImageSource,
     InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledImage as _, Subscription, WeakEntity,
     Window, div, img, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::PlanTarget;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::WindowExt as _;
+use wish_ui::{InputEvent, InputState};
 
 use super::PlannerView;
 use crate::app::{Library, Session};
@@ -199,14 +200,17 @@ impl AddDialog {
             .children(card.owned.map(|text| {
                 div().absolute().bottom_1().left_1().child(badge(
                     text,
-                    (theme.foreground, theme.background.opacity(0.85)),
+                    (
+                        theme.colors.foreground,
+                        theme.colors.background.opacity(0.85),
+                    ),
                     cx,
                 ))
             }))
             .when(card.planned, |this| {
                 this.child(div().absolute().top_1().right_1().child(badge(
                     t!("planner-planned"),
-                    (theme.primary_foreground, theme.primary),
+                    (theme.colors.accent.foreground, theme.colors.accent.color),
                     cx,
                 )))
             });
@@ -224,7 +228,7 @@ impl AddDialog {
             .text_color(if owned {
                 strip_text
             } else {
-                theme.muted_foreground
+                theme.colors.muted
             })
             .child(card.name.clone());
         let key = card.key;
@@ -233,7 +237,11 @@ impl AddDialog {
             .v_flex()
             .w(rems(CARD_REMS))
             .rounded(wish_ui::theme::inner_radius(cx))
-            .bg(if owned { strip_fill } else { theme.muted })
+            .bg(if owned {
+                strip_fill
+            } else {
+                theme.colors.default.color
+            })
             .child(picture)
             .child(strip)
             .map(|this| {
@@ -253,7 +261,7 @@ impl AddDialog {
 
 impl Render for AddDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.theme().colors.muted;
         let (owned, others) = self.cards(cx);
         let section = |title: String, cards: Vec<AnyElement>| {
             div()

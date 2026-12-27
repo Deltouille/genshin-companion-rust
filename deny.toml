@@ -26,10 +26,10 @@ yanked = "warn"
 # An advisory to live with goes here, with its reason:
 # { id = "RUSTSEC-YYYY-NNNN", reason = "…" }
 ignore = [
-    # 2026-11-17: chrono is unmaintained, with no flaw known. GPUI Kit (gpui-pre,
-    # gpui-base, gpui-component) and calamine use it too, so dropping the app's
-    # own use would leave it in the build: a move to jiff waits until they move.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; GPUI Kit and calamine depend on it too" },
+    # 2026-11-17: chrono is unmaintained, with no flaw known. calamine uses it
+    # too, so dropping the app's own use would leave it in the build: a move to
+    # jiff (which HeroGPUI already uses) waits until calamine moves.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; calamine depends on it too" },
 ]
 
 [sources]

@@ -13,17 +13,16 @@ mod diary;
 mod model;
 mod theater;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::chart::LineChart;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, rems,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
+use wish_ui::Tooltip;
+use wish_ui::chart::LineChart;
 use wish_ui::{
     PageFrame, PickerEvent, PickerItem, PickerState, card, card_title, item_tile, picker, theme,
 };
@@ -183,7 +182,7 @@ impl Render for ChronicleView {
                 this.child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.theme().colors.muted)
                         .child(t!("chronicle-unreadable", count = unreadable)),
                 )
             });
@@ -225,7 +224,7 @@ fn empty_state(title: String, cx: &App) -> AnyElement {
                     div()
                         .text_sm()
                         .text_center()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.theme().colors.muted)
                         .child(t!("chronicle-empty-help")),
                 )
                 .child(hoyolab_sync_button().primary()),
@@ -254,17 +253,12 @@ fn figures(figures: Vec<(String, String, String)>, room: f32, cx: &App) -> Div {
                 .px_4()
                 .py_3()
                 .gap_0p5()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(label),
-                )
+                .child(div().text_sm().text_color(theme.colors.muted).child(label))
                 .child(div().text_2xl().font_weight(FontWeight::BOLD).child(value))
                 .child(
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .truncate()
                         .child(detail),
                 )
@@ -301,7 +295,7 @@ fn member_tile(
         .child(
             div()
                 .text_xs()
-                .text_color(theme.muted_foreground)
+                .text_color(theme.colors.muted)
                 .child(caption),
         )
         .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
@@ -327,7 +321,7 @@ fn trend(
             .child(
                 div()
                     .text_sm()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().colors.muted)
                     .child(t!("chronicle-one-period")),
             )
             .into_any_element();
@@ -360,7 +354,7 @@ fn trend(
 /// A star rating, "★★☆", in the 5★ colour.
 fn stars(stars: u8, max: u8, cx: &App) -> Div {
     let gold = theme::rarity(wish_core::model::Rarity::Five, cx);
-    let muted = cx.theme().muted_foreground.opacity(0.5);
+    let muted = cx.theme().colors.muted.opacity(0.5);
     div().h_flex().children((0..max).map(|n| {
         div()
             .text_color(if n < stars { gold } else { muted })

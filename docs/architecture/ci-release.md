@@ -13,16 +13,17 @@
 - **The release profile** (the workspace's `Cargo.toml`) uses thin LTO and one codegen unit: about a fifth
   smaller a binary for a longer build. Never `panic = "abort"`: a write that panics becomes an error
   (`Library::write`), which needs panics to unwind.
-- **Rust is pinned**: `rust-toolchain.toml` and each workflow's `toolchain:` (1.100.0), so two builds of a commit
-  are the same. Dependabot doesn't raise it: raise both together. The Nix dev shell brings its own Rust.
-- **The audit**: an unmaintained crate fails it only when it is a direct dependency (those under GPUI Kit wait for
+- **Rust is pinned**: `rust-toolchain.toml` and each workflow's `toolchain:` (1.100.0, the least HeroGPUI builds
+  with), so two builds of a commit are the same. Dependabot doesn't raise it: raise both together. The Nix dev shell
+  brings its own Rust (rust-overlay's latest stable: update the flake's lock when it falls behind).
+- **The audit**: an unmaintained crate fails it only when it is a direct dependency (those under HeroGPUI wait for
   its updates); an advisory to live with goes in `deny.toml`'s `ignore`, with a reason. Locally:
   `nix shell nixpkgs#cargo-deny -c cargo-deny --locked check advisories sources`.
 
 ## Licences
 
 The app is GPL-3.0-or-later (`LICENSE`, `license.workspace` in every crate). GPLv2 is not an option: many
-dependencies, GPUI Kit among them, are Apache-2.0 only. **Check that a new dependency's licence is
+dependencies, GPUI and HeroGPUI among them, are Apache-2.0 only. **Check that a new dependency's licence is
 GPLv3-compatible.**
 
 `tools/third-party-licenses.sh` (`nix shell nixpkgs#cargo-about -c tools/third-party-licenses.sh`) writes

@@ -7,19 +7,21 @@
 //! v3: a light grey page, white surfaces edged by a soft shadow, one blue
 //! accent for what is current or primary, the Inter typeface, item cards on
 //! their rarity tiles; buttons and chips are pills, fields and list rows take
-//! the theme's `radius`, surfaces `radius.lg`, what sits inside them
+//! [`theme::radius`], surfaces [`theme::surface_radius`], what sits inside them
 //! [`theme::inner_radius`].
 //!
-//! The app never uses GPUI Kit's `Button`, `Select`, `Input`, `Pagination`,
-//! `ButtonGroup` or `Toggle` directly: their corners, weights and colours
-//! look like another app here. It uses the controls of [`components`]
-//! instead (`button`, `picker`, `input`, `Segmented`, `Pager`…), at the kit's
-//! medium size (32 px, 14 px text), which also give everything clickable the
-//! pointing hand.
+//! The components are HeroGPUI's (a port of HeroUI v3 to GPUI) wherever it
+//! has one, behind the builders the pages have always used: the app calls
+//! [`button`], [`picker`], [`input`], [`Segmented`], [`Pager`], [`open_dialog`]…,
+//! never HeroGPUI's `Button`, `Select`, `Input` or `Modal` itself, so a
+//! HeroGPUI release that renames a builder changes this crate only. Controls
+//! are 32 px high with 14 px text.
 //!
-//! - [`theme`]: the themes (`theme.json`), the typeface, the app's own
-//!   colour roles ([`theme::palette`]), rarity tiles and colours.
-//! - [`components`]: the controls and presentational pieces.
+//! - [`theme`]: the themes (`theme.json`, on HeroGPUI's tokens), the typeface,
+//!   the app's own colour roles ([`theme::palette`]), rarity tiles and colours.
+//! - [`components`]: the controls and presentational pieces, and the window's
+//!   [`Root`], which holds the dialogs.
+//! - [`chart`]: area, line and donut charts (HeroGPUI has none).
 //! - [`format`](mod@format): numbers, dates, servers and the game's fixed terms in the
 //!   current language.
 //! - [`axis`]: chart ticks that stay on whole numbers.
@@ -39,24 +41,41 @@ pub(crate) static TEXTS: std::sync::LazyLock<wish_core::i18n::Texts> =
 
 mod assets;
 pub mod axis;
+pub mod chart;
 pub mod components;
 pub mod format;
+mod styled;
 pub mod theme;
 
-pub use assets::{UiAssets, pool_icon};
+pub use assets::{Icon, IconName, UiAssets, pool_icon};
+pub use components::CloseHandler;
 pub use components::{
-    ButtonExt, CloseHandler, Donut, DonutSlice, Drawer, DrawerState, MaterialTile, MenuButton,
-    NavGroup, NavItem, PageFrame, Pager, Picker, PickerEvent, PickerItem, PickerState, PityPoint,
-    Segmented, avatar, badge, big_number, button, button_style, card, card_title,
-    confirm_destructive, dialog_close_footer, dialog_footer, drawer_slide, filter_chip,
-    form_dialog, icon_button, input, item_tile, legend, menu_button, nav_button, nav_icon,
-    open_dialog, outcome_badge, picker, pity_chart, rich_text, snackbar, stat, stat_label,
-    stat_tile,
+    Button, Dialog, DialogFooter, Donut, DonutSlice, Drawer, DrawerState, InputEvent, InputState,
+    MaterialTile, MenuButton, NavGroup, NavItem, PageFrame, Pager, Picker, PickerEvent, PickerItem,
+    PickerState, PityPoint, Root, Segmented, TextInput, WindowExt, avatar, badge, big_number,
+    button, card, card_title, confirm_destructive, dialog_close_footer, dialog_footer,
+    drawer_slide, filter_chip, form_dialog, icon_button, input, item_tile, legend, menu_button,
+    nav_button, nav_icon, open_dialog, open_window, outcome_badge, picker, pity_chart, rich_text,
+    snackbar, stat, stat_label, stat_tile,
 };
+pub use components::{
+    Field, Link, RadioGroup, Slider, SliderEvent, SliderState, SliderValue, Switch, Tooltip, field,
+    progress, spinner, v_form,
+};
+pub use styled::{ScrollExt, StyledExt};
 
-use gpui_kit::App;
+use gpui::{App, SharedString};
 
-/// Registers the typeface and themes; call it after `gpui_kit::init`.
+/// Registers the typeface and the themes (HeroGPUI's, from `theme.json`),
+/// and puts HeroGPUI's own texts in the current language. Call it once,
+/// before the first window opens.
 pub fn init(cx: &mut App) {
     theme::install(cx);
+    set_language(wish_core::i18n::language().code(), cx);
+}
+
+/// Puts HeroGPUI's own texts (a field's clear button, a dialog's close
+/// button) in the language `code` names.
+pub fn set_language(code: &str, cx: &mut App) {
+    herogpui::i18n::set_locale(SharedString::from(code.to_owned()), cx);
 }

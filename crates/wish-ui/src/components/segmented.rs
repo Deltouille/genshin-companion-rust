@@ -2,21 +2,15 @@
 
 use std::rc::Rc;
 
-use gpui_kit::base::{Selectable as _, StyledExt as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, Size};
-use gpui_kit::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
-};
-
-use super::controls::{ButtonExt as _, button};
+use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
+use herogpui::{TabItem, Tabs, TabsSize};
 
 type SelectHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
-/// A choice between a few views or values, one always on: an outlined strip
-/// split in segments, 32 px high, the current option filled with the primary
-/// colour (the accent).
+/// A choice between a few views or values, one always on: HeroGPUI's tabs
+/// (HeroUI's: a grey pill track, the current segment a white pill edged as a
+/// card, the others in the muted text colour), 32 px high. The arrow keys move
+/// between the segments.
 #[derive(IntoElement)]
 #[must_use = "a component draws only once it is a child of an element"]
 pub struct Segmented {
@@ -47,7 +41,7 @@ impl Segmented {
         self
     }
 
-    /// Called with the index of the option clicked, unless it is already the
+    /// Called with the index of the option chosen, unless it is already the
     /// current one.
     pub fn on_select(mut self, handler: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
@@ -56,53 +50,26 @@ impl Segmented {
 }
 
 impl RenderOnce for Segmented {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
-        // HeroUI's tabs: a grey pill track, the current segment a white pill
-        // edged as a card, the others in the muted text colour. The kit
-        // replays the caller's style over its selected state, which also
-        // drops the hover layer there.
-        let (track, text, muted) = (
-            theme.tab_bar_segmented,
-            theme.tab_active_foreground,
-            theme.tab_foreground,
-        );
-        let fill = theme.tab_active;
-        let mut children: Vec<AnyElement> = Vec::new();
-        for (ix, label) in self.options.into_iter().enumerate() {
-            let current = ix == self.selected;
-            let on_select = self.on_select.clone();
-            let segment = button(ix)
-                .quiet(cx)
-                .with_size(Size::Medium)
-                .h_full()
-                .font_weight(FontWeight::MEDIUM)
-                .label(label)
-                .rounded_full()
-                .map(|this| {
-                    if current {
-                        this.selected(true)
-                            .bg(fill)
-                            .text_color(text)
-                            .shadow(crate::theme::surface_shadow(cx))
-                            .cursor_default()
-                    } else {
-                        this.text_color(muted)
-                    }
-                })
-                .when_some(on_select.filter(|_| !current), |this, on_select| {
-                    this.on_click(move |_, window, cx| on_select(&ix, window, cx))
-                });
-            children.push(segment.into_any_element());
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let items = self
+            .options
+            .into_iter()
+            .enumerate()
+            .map(|(ix, label)| TabItem::new(ix.to_string(), label))
+            .collect();
+        let current = self.selected;
+        let mut tabs = Tabs::new(self.id, items, current.to_string())
+            .selected_key(current.to_string())
+            .size(TabsSize::Md);
+        if let Some(on_select) = self.on_select {
+            tabs = tabs.on_selection_change(move |key, window, cx| {
+                if let Ok(ix) = key.parse::<usize>()
+                    && ix != current
+                {
+                    on_select(&ix, window, cx);
+                }
+            });
         }
-        div()
-            .id(self.id)
-            .h_flex()
-            .flex_shrink_0()
-            .h_8()
-            .p(px(3.))
-            .rounded_full()
-            .bg(track)
-            .children(children)
+        tabs
     }
 }

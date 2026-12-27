@@ -7,7 +7,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::{AppContext as _, Entity, HeadlessAppContext, NoopTextSystem, Task};
+use gpui::{AppContext as _, Entity, HeadlessAppContext, NoopTextSystem, Task, px, size};
 use wish_app::app::library::{LoadState, MirrorStatus};
 use wish_app::{ArchivePage, Feature, Library, OverviewTab, Page, Services, Shell, WishPage};
 use wish_core::AppPaths;
@@ -32,15 +32,17 @@ impl App {
         let mut cx = HeadlessAppContext::new(Arc::new(NoopTextSystem::new()));
         cx.update(wish_app::init);
         let paths = AppPaths::at(data_dir);
-        let (library, shell) = cx.update(|cx| {
-            let library = cx.new(|cx| Library::open(paths, Services::offline(), cx));
-            let (_, shell) =
-                gpui_kit::open_window(wish_app::window_options(cx), cx, |window, cx| {
-                    cx.new(|cx| Shell::new(library.clone(), window, cx))
-                })
-                .expect("window opens headless");
-            (library, shell)
-        });
+        let library = cx.update(|cx| cx.new(|cx| Library::open(paths, Services::offline(), cx)));
+        let opened = Rc::new(RefCell::new(None));
+        let slot = opened.clone();
+        let for_shell = library.clone();
+        cx.open_window(size(px(1280.), px(820.)), move |window, cx| {
+            let shell = cx.new(|cx| Shell::new(for_shell, window, cx));
+            *slot.borrow_mut() = Some(shell.clone());
+            cx.new(|cx| Shell::window_root(shell, window, cx))
+        })
+        .expect("window opens headless");
+        let shell = opened.borrow_mut().take().expect("the shell opened");
         cx.run_until_parked();
         Self { cx, library, shell }
     }

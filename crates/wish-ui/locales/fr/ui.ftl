@@ -74,8 +74,6 @@ ui-nothing-matches = Aucun résultat.
 ui-picker-label = { $label } : { $choice }
 ui-previous = Précédent
 ui-next = Suivant
-ui-page = Page { $page }
-ui-pages = Pages { $first } à { $last }
 # Un groupe de la barre latérale lu à voix haute.
 ui-expanded = { $label }, déplié
 ui-collapsed = { $label }, replié

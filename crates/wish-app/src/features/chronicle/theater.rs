@@ -64,7 +64,7 @@ pub(super) fn page(
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(theme.colors.muted)
                                     .truncate()
                                     .child(highlight.member.name.clone()),
                             ),
@@ -130,7 +130,7 @@ pub(super) fn page(
                                 .gap_2()
                                 .p_3()
                                 .rounded(wish_ui::theme::inner_radius(cx))
-                                .bg(theme.muted)
+                                .bg(theme.colors.default.color)
                                 .child(
                                     div()
                                         .h_flex()
@@ -171,11 +171,6 @@ pub(super) fn page(
                 ),
             )
         })
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(kept),
-        )
+        .child(div().text_sm().text_color(theme.colors.muted).child(kept))
         .into_any_element()
 }

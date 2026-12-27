@@ -6,6 +6,9 @@ settings-save-failed = Impossible d’enregistrer le réglage
 
 ## Langue
 
+settings-tab-general = Général
+settings-tab-accounts = Comptes
+settings-tab-data = Données
 settings-group-language = Langue
 settings-language = Langue de l’interface
 settings-language-help = Les textes de l’app, et les noms et descriptions du jeu.

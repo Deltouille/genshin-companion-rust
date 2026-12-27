@@ -15,18 +15,20 @@ mod model;
 
 use std::rc::Rc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Subscription, Window, div, rems,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, div, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::MaterialId;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::{InputEvent, InputState};
 use wish_ui::{PageFrame, filter_chip, format, input};
 
+use super::card_rows::CardRows;
 use super::shared::{ItemCard, item_card, section_title};
 use crate::app::{Library, Session};
 
@@ -42,6 +44,8 @@ pub struct ResourcesView {
     /// Only the materials the account has some of.
     owned_only: bool,
     edit: EditMaterial,
+    /// The materials' cards, only the rows near the window built.
+    cards: CardRows,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -75,13 +79,15 @@ impl ResourcesView {
             search,
             owned_only: false,
             edit,
+            cards: CardRows::default(),
             _subscriptions: subscriptions,
         }
     }
 }
 
 impl Render for ResourcesView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let room = CardRows::room(window, cx);
         let account = self.session.read(cx).account();
         let library = self.library.read(cx);
         let (planner, images) = (library.planner().clone(), library.images(cx).clone());
@@ -93,12 +99,12 @@ impl Render for ResourcesView {
             self.owned_only,
         );
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
 
         let owned_only = filter_chip(
             "owned-only",
             t!("resources-owned-only"),
-            theme.primary,
+            theme.colors.accent.color,
             self.owned_only,
             cx,
         )
@@ -117,9 +123,11 @@ impl Render for ResourcesView {
             )
             .child(owned_only);
 
-        let sections = page.sections.iter().map(|section| {
-            let groups = section.groups.iter().map(|group| {
-                let cards = group.tiles.iter().map(|tile| {
+        let cards = &self.cards;
+        let sections = page.sections.iter().enumerate().map(|(s, section)| {
+            let groups = section.groups.iter().enumerate().map(|(g, group)| {
+                let grid = cards.grid(format!("{s}-{g}"), group.tiles.len(), room, |ix| {
+                    let tile = &group.tiles[ix];
                     let edit = self.edit.clone();
                     let id = tile.id;
                     let owned = tile.owned > 0;
@@ -141,6 +149,7 @@ impl Render for ResourcesView {
                     // The whole name, for one the strip cuts.
                     .tooltip(tile.tip.clone())
                     .on_click(move |_, window, cx| edit(id, window, cx))
+                    .into_any_element()
                 });
                 div()
                     .v_flex()
@@ -154,7 +163,7 @@ impl Render for ResourcesView {
                                 .child(title),
                         )
                     })
-                    .child(div().h_flex().flex_wrap().gap_5().children(cards))
+                    .child(grid)
             });
             div()
                 .v_flex()
@@ -176,6 +185,7 @@ impl Render for ResourcesView {
             .id("resources")
             .size_full()
             .overflow_y_scrollbar()
+            .track_scroll(self.cards.scroll_handle())
             .child(
                 div()
                     .v_flex()

@@ -5,10 +5,10 @@
 //! its move menu, which moves it in the plan without the mouse (the drag
 //! handle's alternative: the order decides who gets the inventory first).
 
-use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
-use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
+use gpui::{App, AppContext as _, Context, Entity, Subscription, Window};
 use wish_core::planner::{CharacterGoal, Level, PlanEntry, PlanTarget, WeaponGoal};
 use wish_ui::{PickerEvent, PickerItem, PickerState};
+use wish_ui::{SliderEvent, SliderState, SliderValue};
 
 use super::{PlannerView, report_plan};
 

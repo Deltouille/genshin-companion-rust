@@ -5,18 +5,18 @@
 
 use std::rc::Rc;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::slider::{Slider, SliderState};
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, CursorStyle, Div, Entity, FontWeight, ImageSource,
     InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, img,
 };
-use wish_ui::ButtonExt as _;
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::Icon;
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 use wish_ui::{PickerState, card, icon_button, menu_button, theme};
+use wish_ui::{Slider, SliderState};
 
 use super::super::controls::Move;
 use super::super::model::{EntryModel, PlannerModel, Portrait, talent_names};
@@ -118,7 +118,12 @@ impl RenderOnce for EntryCard {
                     .gap_4()
                     .child(header)
                     .when_some(entry.warning.clone(), |this, warning| {
-                        this.child(div().text_sm().text_color(theme.warning).child(warning))
+                        this.child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.colors.warning.color)
+                                .child(warning),
+                        )
                     })
                     .child(
                         div()
@@ -155,7 +160,7 @@ fn entry_header(
     let grip = Icon::new(IconName::GripVertical)
         .size_4()
         .flex_shrink_0()
-        .text_color(theme.muted_foreground);
+        .text_color(theme.colors.muted);
     // With somewhere to go, the grip is the move menu's button.
     let grip = match moves.filter(|menu| !menu.read(cx).is_empty()) {
         Some(menu) => menu_button(
@@ -179,9 +184,7 @@ fn entry_header(
             start_drag(dragged.id, cx);
             cx.new(|_| dragged.clone())
         })
-        .tooltip(|window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(t!("planner-drag")).build(window, cx)
-        })
+        .tooltip(|window, cx| wish_ui::Tooltip::new(t!("planner-drag")).build(window, cx))
         .child(picture)
         .child(
             div()
@@ -199,7 +202,7 @@ fn entry_header(
                     div()
                         .text_sm()
                         .truncate()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .child(detail)
                 })),
         );
@@ -233,11 +236,7 @@ fn slider_row(label: &str, value: String, slider: Slider, cx: &App) -> Div {
                 .h_flex()
                 .justify_between()
                 .text_sm()
-                .child(
-                    div()
-                        .text_color(theme.muted_foreground)
-                        .child(label.to_owned()),
-                )
+                .child(div().text_color(theme.colors.muted).child(label.to_owned()))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(value)),
         )
         .child(slider)
@@ -272,7 +271,10 @@ impl Picture {
 
     pub(super) fn render(&self, cx: &App) -> Div {
         let theme = cx.theme();
-        let tile = div().size_12().flex_shrink_0().rounded(theme.radius);
+        let tile = div()
+            .size_12()
+            .flex_shrink_0()
+            .rounded(theme.layout.field_radius);
         match self {
             Picture::Icon(icon, stars) => tile
                 .overflow_hidden()
@@ -289,7 +291,7 @@ impl Picture {
                 .child(
                     Icon::new(IconName::Sparkles)
                         .size_6()
-                        .text_color(gpui_kit::white().opacity(0.9)),
+                        .text_color(gpui::white().opacity(0.9)),
                 ),
             Picture::CustomWeapon(stars) => tile
                 .bg(theme::stars_tile(*stars, cx))
@@ -299,17 +301,17 @@ impl Picture {
                 .child(
                     Icon::new(IconName::Swords)
                         .size_6()
-                        .text_color(gpui_kit::white().opacity(0.9)),
+                        .text_color(gpui::white().opacity(0.9)),
                 ),
             Picture::Entry => tile
-                .bg(theme.muted)
+                .bg(theme.colors.default.color)
                 .flex()
                 .items_center()
                 .justify_center()
                 .child(
                     Icon::new(IconName::Sparkles)
                         .size_6()
-                        .text_color(theme.muted_foreground),
+                        .text_color(theme.colors.muted),
                 ),
         }
     }

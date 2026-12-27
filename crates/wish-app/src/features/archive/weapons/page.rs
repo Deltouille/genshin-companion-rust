@@ -3,17 +3,15 @@
 //! level slider and what reaching it costs, the passive at a refinement. It
 //! draws the [`WeaponPage`](super::model::WeaponPage).
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::slider::Slider;
-use gpui_kit::{
+use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
     Window, div,
 };
-use wish_ui::ButtonExt as _;
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::IconName;
+use wish_ui::ScrollExt as _;
+use wish_ui::Slider;
+use wish_ui::StyledExt as _;
 use wish_ui::format;
 use wish_ui::{PageFrame, Segmented, button, card, card_title, theme};
 
@@ -101,7 +99,7 @@ impl WeaponsView {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .child(t!("archive-from-level-one")),
                 ),
             )
@@ -125,7 +123,7 @@ impl WeaponsView {
                 .child(card_title(passive.name.clone(), cx).children(levels))
                 .child(
                     div()
-                        .text_color(theme.foreground)
+                        .text_color(theme.colors.foreground)
                         .child(passive.text.clone()),
                 )
         });

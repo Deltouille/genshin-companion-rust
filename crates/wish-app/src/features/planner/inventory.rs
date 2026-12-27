@@ -7,23 +7,22 @@
 //! tier up, three for one; Hero's Wit (or Mystic Enhancement Ore) shows the
 //! three books (or ores), each counted for its EXP. Under the fields, what
 //! the plan needs, what it crafts and what it still lacks follow what is
-//! typed: the plan is shared out again on each change.
+//! typed: the plan is shared out again on each change. Opened from the
+//! materials' page (Archive → Resources), it shows the fields alone.
 
 use std::sync::Arc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{
+use gpui::{
     App, AppContext as _, Context, Div, Entity, FontWeight, ImageSource, IntoElement,
     ParentElement as _, Render, SharedString, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{Allocation, CustomItem, Inventory, MORA, PlanEntry, PlannerData};
+use wish_ui::StyledExt as _;
+use wish_ui::{InputEvent, InputState};
 
 use super::{PlannerView, report_plan};
-use wish_ui::ButtonExt as _;
 use wish_ui::{MaterialTile, button, dialog_footer, form_dialog, format, input};
 
 /// What a ley line outcrop of wealth gives at world level 8.
@@ -69,6 +68,9 @@ struct Figures {
 pub(super) struct InventoryForm {
     rows: Vec<Row>,
     plan: Plan,
+    /// Whether it shows what the plan needs, crafts and lacks: not when the
+    /// count is set from the materials' page, which is about the bag alone.
+    plan_shown: bool,
     error: Option<SharedString>,
     _subscriptions: Vec<Subscription>,
 }
@@ -78,6 +80,7 @@ impl InventoryForm {
     fn new(
         materials: Vec<Material>,
         plan: Plan,
+        plan_shown: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -125,6 +128,7 @@ impl InventoryForm {
         Self {
             rows,
             plan,
+            plan_shown,
             error: None,
             _subscriptions: subscriptions,
         }
@@ -135,7 +139,7 @@ impl InventoryForm {
         let Some(row) = self.rows.first() else {
             return;
         };
-        let change = format::parse_number(&row.change.read(cx).value()).unwrap_or(0);
+        let change = format::parse_number(row.change.read(cx).value()).unwrap_or(0);
         let total = change.saturating_add(LEY_LINE_MORA);
         let sign = if total < 0 { "-" } else { "+" };
         let text = format!("{sign}{}", format::count(total.unsigned_abs()));
@@ -151,7 +155,7 @@ impl InventoryForm {
             if text.trim().is_empty() {
                 Some(0)
             } else {
-                format::parse_number(&text)
+                format::parse_number(text)
             }
         };
         match (read(&row.have), read(&row.change)) {
@@ -237,11 +241,15 @@ impl InventoryForm {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(material.name.clone()),
                             )
-                            .child(div().text_sm().text_color(theme.muted_foreground).child(t!(
-                                "planner-plan-needs-line",
-                                count = figures.needed,
-                                still = still
-                            ))),
+                            .when(self.plan_shown, |this| {
+                                this.child(div().text_sm().text_color(theme.colors.muted).child(
+                                    t!(
+                                        "planner-plan-needs-line",
+                                        count = figures.needed,
+                                        still = still
+                                    ),
+                                ))
+                            }),
                     ),
             )
             .child(field(t!("planner-you-have"), &row.have))
@@ -264,7 +272,7 @@ impl InventoryForm {
     /// what the plan needs, crafts and still lacks of each tier.
     fn render_series(&self, figures: &[Figures], cx: &Context<Self>) -> Div {
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let label = |text: String| {
             div()
                 .w(rems(LABEL_REMS))
@@ -360,21 +368,24 @@ impl InventoryForm {
                 label(t!("planner-add-or-subtract")),
                 fields(|row| &row.change),
             ))
-            .child(line(
-                label(t!("planner-plan-needs")).text_color(muted),
-                numbers(|f| f.needed, true),
-            ))
-            .when(!exp, |this| {
+            // What the plan makes of the counts, only where the plan is shown.
+            .when(self.plan_shown, |this| {
                 this.child(line(
-                    label(t!("planner-crafted")).text_color(muted),
-                    numbers(|f| f.crafted, false),
+                    label(t!("planner-plan-needs")).text_color(muted),
+                    numbers(|f| f.needed, true),
                 ))
+                .when(!exp, |this| {
+                    this.child(line(
+                        label(t!("planner-crafted")).text_color(muted),
+                        numbers(|f| f.crafted, false),
+                    ))
+                })
+                .child(line(
+                    label(t!("planner-still-needed")),
+                    numbers(|f| f.missing, true),
+                ))
+                .child(div().text_sm().text_color(muted).child(note))
             })
-            .child(line(
-                label(t!("planner-still-needed")),
-                numbers(|f| f.missing, true),
-            ))
-            .child(div().text_sm().text_color(muted).child(note))
     }
 }
 
@@ -394,7 +405,7 @@ impl Render for InventoryForm {
             [row] => self.render_one(row, figures[0], cx),
             _ => self.render_series(&figures, cx),
         };
-        let danger = cx.theme().danger;
+        let danger = cx.theme().colors.danger.color;
         body.when_some(self.error.clone(), |this, error| {
             this.child(div().text_sm().text_color(danger).child(error))
         })
@@ -432,6 +443,7 @@ impl PlannerView {
     pub(super) fn open_inventory(
         &mut self,
         materials: Vec<Material>,
+        plan_shown: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -446,7 +458,7 @@ impl PlannerView {
             0 | 1 => 26.,
             tiers => LABEL_REMS + 4. + (CELL_REMS + 0.5) * tiers as f32,
         };
-        let form = cx.new(|cx| InventoryForm::new(materials, plan, window, cx));
+        let form = cx.new(|cx| InventoryForm::new(materials, plan, plan_shown, window, cx));
         let view = cx.entity().downgrade();
         wish_ui::open_dialog(window, cx, move |dialog, window, _| {
             let (form, view) = (form.clone(), view.clone());

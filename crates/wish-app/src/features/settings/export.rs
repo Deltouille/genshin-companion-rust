@@ -2,8 +2,8 @@
 
 use crate::app::notices::report_outcome;
 
-use gpui_kit::{Context, Div, SharedString, Window};
-use wish_ui::{ButtonExt as _, button};
+use gpui::{Context, Div, SharedString, Window};
+use wish_ui::button;
 
 use super::{SettingsPage, group, help, row};
 use crate::app::library::ExportKind;

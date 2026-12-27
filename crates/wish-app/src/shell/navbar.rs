@@ -3,12 +3,13 @@
 //! where the page is (its breadcrumbs: the feature's icon and name, then the
 //! page). It stays while the page scrolls.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
-use gpui_kit::{
-    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, div,
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div,
 };
-use wish_ui::{ButtonExt as _, icon_button};
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
+use wish_ui::icon_button;
+use wish_ui::{Icon, IconName};
 
 use super::sidebar::{feature_icon, feature_label};
 use super::{Page, Shell};
@@ -17,7 +18,7 @@ use crate::SIDEBAR_KEYS;
 /// The icon of one of the app's own pages, first in its breadcrumbs.
 fn page_icon(page: Page) -> Icon {
     match page {
-        Page::Imports => Icon::new(gpui_kit::assets::IconName::Import),
+        Page::Imports => Icon::new(wish_ui::IconName::Import),
         Page::Settings => Icon::new(IconName::Settings),
         Page::Credits => Icon::new(IconName::Info),
         _ => Icon::new(IconName::LayoutDashboard),
@@ -25,9 +26,14 @@ fn page_icon(page: Page) -> Icon {
 }
 
 impl Shell {
-    pub(super) fn render_navbar(&self, collapsed: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_navbar(
+        &self,
+        collapsed: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
-        let (muted, current) = (theme.muted_foreground, theme.foreground);
+        let (muted, current) = (theme.colors.muted, theme.colors.foreground);
         let label = if collapsed {
             t!("app-sidebar-expand", keys = SIDEBAR_KEYS)
         } else {
@@ -50,7 +56,7 @@ impl Shell {
                 .into_any_element()
         };
         // The account menu at the right end.
-        let account = self.account_menu(cx);
+        let account = self.account_menu(window, cx);
         let page = Self::page_label(self.page);
         let crumbs: Vec<AnyElement> = match self.page.feature() {
             Some(feature) => vec![

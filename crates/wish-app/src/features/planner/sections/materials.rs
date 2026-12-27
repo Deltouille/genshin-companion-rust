@@ -2,14 +2,14 @@
 //! inventory order, then those the game data doesn't have, by name. Each
 //! opens the inventory dialog.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::CustomItem;
+use wish_ui::StyledExt as _;
 use wish_ui::{MaterialTile, badge, format};
 
 use super::super::model::MaterialsModel;
@@ -28,7 +28,7 @@ pub(super) fn grid(
     if materials.is_empty() {
         return div()
             .text_sm()
-            .text_color(theme.muted_foreground)
+            .text_color(theme.colors.muted)
             .child(t!("planner-nothing-to-spend"))
             .into_any_element();
     }
@@ -52,9 +52,13 @@ pub(super) fn grid(
             let item = CustomItem::Named(line.name.clone());
             let id = format!("{scope}-named-{}", line.name);
             clickable(id, item, &line.tip, actions, cx).child(
-                badge(line.label(), (theme.foreground, theme.muted), cx)
-                    .text_sm()
-                    .when(line.lack == 0, |this| this.opacity(0.35)),
+                badge(
+                    line.label(),
+                    (theme.colors.foreground, theme.colors.default.color),
+                    cx,
+                )
+                .text_sm()
+                .when(line.lack == 0, |this| this.opacity(0.35)),
             )
         })
         .collect();
@@ -75,16 +79,14 @@ fn clickable(
     tip: &str,
     actions: &Actions,
     cx: &App,
-) -> gpui_kit::Stateful<Div> {
+) -> gpui::Stateful<Div> {
     let tip = SharedString::from(tip.to_owned());
     let open = actions.open_material.clone();
     div()
         .id(SharedString::from(id))
-        .rounded(cx.theme().radius)
+        .rounded(cx.theme().layout.field_radius)
         .cursor_pointer()
         .hover(|style| style.opacity(0.8))
         .on_click(move |_, window, cx| open(item.clone(), window, cx))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-        })
+        .tooltip(move |window, cx| wish_ui::Tooltip::new(tip.clone()).build(window, cx))
 }

@@ -5,26 +5,24 @@
 //! values at the talent level on the slider (and what a level costs), the
 //! constellations.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::slider::Slider;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, Context, Div, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Styled as _, Window, div, img, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::archive::{ArchiveData, CharacterPage, Talent};
 use wish_core::model::Rarity;
 use wish_core::planner::{Character, PlannerData};
+use wish_ui::IconName;
+use wish_ui::ScrollExt as _;
+use wish_ui::Slider;
+use wish_ui::StyledExt as _;
 
 use super::super::shared::{facts_grid, hero_banner, level_badge, materials, table};
 use super::CharactersView;
 use super::model;
 use crate::app::images::Images;
-use wish_ui::ButtonExt as _;
 use wish_ui::format;
 use wish_ui::{PageFrame, badge, button, card, card_title, rich_text, theme};
 
@@ -150,7 +148,7 @@ impl CharactersView {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .child(t!("archive-from-level-one")),
                 ),
             )
@@ -192,7 +190,7 @@ impl CharactersView {
             .child(
                 div()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .child(talent.note.clone()),
             )
             .when_some(talent.cost.as_ref(), |this, cost| {
@@ -231,12 +229,12 @@ fn ascension_table(page: &CharacterPage, archive: &ArchiveData, cx: &App) -> Any
             .h_flex()
             .px_4()
             .py_2()
-            .when(even, |this| this.bg(theme.table_even))
+            .when(even, |this| this.bg(wish_ui::theme::palette(cx).stripe))
             .when(head, |this| {
                 this.text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.colors.muted)
                     .border_b_1()
-                    .border_color(theme.table_row_border)
+                    .border_color(theme.colors.separator)
             })
             .children(cells.into_iter().enumerate().map(|(ix, cell)| {
                 let cell = div().child(cell);
@@ -356,9 +354,9 @@ fn hero(
 fn glyph(icon: Option<ImageSource>, cx: &App) -> Div {
     let theme = cx.theme();
     let tile = if theme.is_dark() {
-        theme.sidebar
+        theme.colors.surface.background
     } else {
-        theme.foreground
+        theme.colors.foreground
     };
     div()
         .size_12()
@@ -391,7 +389,7 @@ fn talent_card(talent: &Talent, level: u8, images: &Images, cx: &App) -> Div {
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(theme.colors.muted)
                                     .child(talent_kind(&talent.kind)),
                             )
                             .child(
@@ -439,7 +437,10 @@ fn constellations(page: &CharacterPage, images: &Images, cx: &App) -> AnyElement
                                             .gap_2()
                                             .child(badge(
                                                 format!("C{}", i + 1),
-                                                (theme.primary, theme.primary.opacity(0.16)),
+                                                (
+                                                    theme.colors.accent.color,
+                                                    theme.colors.accent.color.opacity(0.16),
+                                                ),
                                                 cx,
                                             ))
                                             .child(

@@ -13,3 +13,7 @@
 
 # The roadmap stays local
 /PLAN.md
+
+# HeroGPUI's own agent skill, copied from its repository (skills/herogpui)
+/.agents/skills/herogpui/
+/.claude/skills/herogpui

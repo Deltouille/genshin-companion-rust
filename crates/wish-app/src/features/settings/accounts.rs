@@ -8,18 +8,17 @@
 //! UID; without one, the player may say it, so that the banners' times and
 //! the planner's game day are the server's.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{
+use gpui::{
     AnyElement, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::{Account, AccountId, Server};
+use wish_ui::StyledExt as _;
+use wish_ui::{InputEvent, InputState};
 use wish_ui::{
-    ButtonExt as _, PickerItem, PickerState, button, confirm_destructive, dialog_footer,
-    form_dialog, format, input, picker,
+    PickerItem, PickerState, button, confirm_destructive, dialog_footer, form_dialog, format,
+    input, picker,
 };
 
 use super::{SettingsPage, group, help, row};
@@ -30,7 +29,7 @@ use crate::app::notices::{Notice, notify, report, report_outcome};
 const FORM_REMS: f32 = 30.;
 
 impl SettingsPage {
-    pub(super) fn accounts_group(&self, cx: &mut Context<Self>) -> gpui_kit::Div {
+    pub(super) fn accounts_group(&self, cx: &mut Context<Self>) -> gpui::Div {
         let library = self.library.read(cx);
         let busy = library.is_busy();
         let accounts: Vec<(AccountSummary, usize)> = (library.accounts().iter())
@@ -344,7 +343,7 @@ impl AccountForm {
 impl Render for AccountForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let field = |label: String, control: AnyElement| {
             div()
                 .v_flex()
@@ -398,7 +397,7 @@ impl Render for AccountForm {
                 )
                 .into_any_element(),
         };
-        let danger = theme.danger;
+        let danger = theme.colors.danger.color;
         div()
             .v_flex()
             .gap_4()

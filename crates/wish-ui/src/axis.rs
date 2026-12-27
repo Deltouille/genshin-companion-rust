@@ -1,7 +1,7 @@
 //! Value axes that count things: every tick on a whole number.
 //!
-//! GPUI Kit's charts space their ticks evenly between zero and the largest
-//! value, so a maximum of 5 with five ticks labels 1.25, 2.5 and 3.75, which
+//! The charts (`crate::chart`) space their ticks evenly between the bottom
+//! and the top of the axis, so a maximum of 5 with five ticks labels 1.25, 2.5 and 3.75, which
 //! rounds to a misleading "1, 2, 4". These pick the tick count, or the top of
 //! the axis, so that the steps are whole.
 

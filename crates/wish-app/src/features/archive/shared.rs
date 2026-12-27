@@ -4,21 +4,20 @@
 
 use std::collections::BTreeMap;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
-    AnyElement, App, Div, FontWeight, ImageSource, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, Pixels, SharedString, Styled as _, StyledImage as _, Window, div, img,
-    linear_color_stop, linear_gradient, rems,
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, Div, FontWeight, ImageSource, InteractiveElement as _, IntoElement,
+    MouseButton, ObjectFit, ParentElement as _, Pixels, SharedString, Styled as _,
+    StyledImage as _, Window, div, img, linear_color_stop, linear_gradient, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{MaterialId, PlannerData};
+use wish_ui::Button;
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 
 use crate::app::images::Images;
-use gpui_kit::StatefulInteractiveElement as _;
-use wish_ui::ButtonExt as _;
+use gpui::StatefulInteractiveElement as _;
 use wish_ui::{MaterialTile, badge, format};
 
 /// The hero's height, in rems.
@@ -41,7 +40,7 @@ pub(super) fn hero_banner(
     let height = window.rem_size() * HERO_REMS;
     // The art beside the text when there is room for both.
     let beside = width > window.rem_size() * 52.;
-    let surface = theme.group_box;
+    let surface = theme.colors.surface.background;
     let layer = || div().absolute().top_0().left_0().w(width).h(height);
     // Clipping is rectangular: each layer rounds its own corners.
     let backdrop = backdrop.map(|image| {
@@ -88,7 +87,7 @@ pub(super) fn hero_banner(
         .overflow_hidden()
         .bg(surface)
         .when(!theme.is_dark(), |this| {
-            this.border_1().border_color(theme.border)
+            this.border_1().border_color(theme.colors.border)
         })
         .children(backdrop)
         .child(fade)
@@ -123,7 +122,7 @@ pub(super) fn facts_grid(facts: &[(String, Option<String>)], cx: &App) -> Div {
                         div()
                             .w(rems(6.5))
                             .flex_shrink_0()
-                            .text_color(theme.muted_foreground)
+                            .text_color(theme.colors.muted)
                             .child(label.clone()),
                     )
                     .child(div().truncate().child(value.clone())),
@@ -136,7 +135,10 @@ pub(super) fn level_badge(text: &str, cx: &App) -> Div {
     let theme = cx.theme();
     badge(
         text.to_owned(),
-        (theme.primary, theme.primary.opacity(0.16)),
+        (
+            theme.colors.accent.color,
+            theme.colors.accent.color.opacity(0.16),
+        ),
         cx,
     )
     .text_sm()
@@ -157,8 +159,8 @@ pub(super) fn table<L: Into<SharedString>>(
                 .gap_4()
                 .py_1p5()
                 .border_t_1()
-                .border_color(theme.border)
-                .child(div().text_color(theme.muted_foreground).child(label.into()))
+                .border_color(theme.colors.border)
+                .child(div().text_color(theme.colors.muted).child(label.into()))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(value))
         }))
 }
@@ -177,7 +179,7 @@ pub(super) fn materials(
     if items.is_empty() {
         return div()
             .text_sm()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(cx.theme().colors.muted)
             .child(t!("archive-nothing-to-spend"))
             .into_any_element();
     }
@@ -200,9 +202,7 @@ pub(super) fn materials(
                         count = count,
                         name = material.name.as_str()
                     ));
-                    move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
-                    }
+                    move |window, cx| wish_ui::Tooltip::new(text.clone()).build(window, cx)
                 })
         }))
         .into_any_element()
@@ -211,6 +211,17 @@ pub(super) fn materials(
 /// A list card's width, and its picture's height, in rems: the same on every
 /// archive page (the user's ask on 2026-11-17).
 pub(super) const CARD_REMS: f32 = 8.25;
+
+/// The strip under a card's picture, in rems: its padding (`py_1p5`) and a
+/// line of small text (GPUI's line height, 1.618 times the size). Fixed, so
+/// that every card is as tall and a row's place follows from its number
+/// ([`CardRows`](super::card_rows::CardRows)).
+const STRIP_REMS: f32 = 0.75 + 0.875 * std::f32::consts::GOLDEN_RATIO;
+
+/// A list card's height.
+pub(super) fn card_height(rem: Pixels) -> Pixels {
+    rem * (CARD_REMS + STRIP_REMS)
+}
 
 /// What a list card shows: the picture on its rarity tile, with an icon top
 /// left, buttons top right, what the account has bottom left and "New"
@@ -256,7 +267,19 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
         .children(
             (card.top_left).map(|icon| div().absolute().top_1().left_1().size_6().child(icon)),
         )
-        .children((card.corner).map(|corner| div().absolute().top_1().right_1().child(corner)))
+        // A press on a corner button stays there: the card under it would
+        // take it too and play its own press (shrinking a little, which moves
+        // the button from under the pointer before the release).
+        .children((card.corner).map(|corner| {
+            div()
+                .id("corner")
+                .absolute()
+                .top_1()
+                .right_1()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(corner)
+        }))
         .child(
             div()
                 .absolute()
@@ -266,18 +289,25 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
                 .h_flex()
                 .gap_1()
                 .children(card.summary.map(|text| {
-                    badge(text, (theme.foreground, theme.background.opacity(0.85)), cx)
+                    badge(
+                        text,
+                        (
+                            theme.colors.foreground,
+                            theme.colors.background.opacity(0.85),
+                        ),
+                        cx,
+                    )
                 }))
                 .child(div().flex_1())
                 .when(card.new, |this| {
                     this.child(badge(
                         t!("archive-new"),
-                        (theme.primary_foreground, theme.primary),
+                        (theme.colors.accent.foreground, theme.colors.accent.color),
                         cx,
                     ))
                 }),
         );
-    Button::new(card.id)
+    wish_ui::button(card.id)
         .quiet(cx)
         .p_0()
         .w(rems(CARD_REMS))
@@ -290,11 +320,16 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
                 .v_flex()
                 .w_full()
                 .rounded(wish_ui::theme::inner_radius(cx))
-                .bg(if owned { strip } else { theme.muted })
+                .bg(if owned {
+                    strip
+                } else {
+                    theme.colors.default.color
+                })
                 .child(picture)
                 .child(
                     div()
                         .w_full()
+                        .h(rems(STRIP_REMS))
                         .px_2()
                         .py_1p5()
                         .text_sm()
@@ -304,7 +339,7 @@ pub(super) fn item_card(card: ItemCard, cx: &App) -> Button {
                         .text_color(if owned {
                             strip_text
                         } else {
-                            theme.muted_foreground
+                            theme.colors.muted
                         })
                         .child(card.name),
                 ),
@@ -320,12 +355,12 @@ pub(super) fn corner_button(
     cx: &App,
 ) -> Button {
     let theme = cx.theme();
-    Button::new(gpui_kit::ElementId::Name(id.into()))
+    wish_ui::button(gpui::ElementId::Name(id.into()))
         .quiet(cx)
         .small()
         .size_7()
-        .rounded(theme.radius)
-        .bg(theme.background.opacity(0.8))
+        .rounded(theme.layout.field_radius)
+        .bg(theme.colors.background.opacity(0.8))
         .icon(icon)
         .tooltip(label.clone())
         .accessibility_label(label)
@@ -346,7 +381,7 @@ pub(super) fn section_title(title: String, count: usize, cx: &App) -> Div {
         )
         .child(badge(
             count.to_string(),
-            (theme.secondary_foreground, theme.secondary),
+            (theme.colors.default.foreground, theme.colors.default.color),
             cx,
         ))
 }

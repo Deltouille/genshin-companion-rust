@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Result, anyhow};
 use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use futures_util::StreamExt as _;
-use gpui_kit::{AppContext as _, Context, Task};
+use gpui::{AppContext as _, Context, Task};
 use wish_core::images::{self, Collection, Remote};
 
 use super::images::{Fetched, Images, Job};

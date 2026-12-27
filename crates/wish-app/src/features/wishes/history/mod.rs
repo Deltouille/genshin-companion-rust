@@ -8,16 +8,14 @@ mod table;
 
 use std::sync::Arc;
 
-use gpui_kit::base::{ElementExt as _, StyledExt as _};
-use gpui_kit::component::table::{DataTable, TableEvent, TableState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, Size};
-use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
+use gpui::{
+    Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
+    Subscription, Window, div, prelude::FluentBuilder as _,
 };
 use wish_core::data::GameData;
 use wish_core::engine::Analysis;
-use wish_core::model::{Pool, Rarity, Source, Wish};
+use wish_core::model::{Pool, Rarity, Wish};
+use wish_ui::StyledExt as _;
 
 use crate::app::images::Images;
 use crate::app::{Library, Session};
@@ -70,7 +68,9 @@ pub struct HistoryView {
     session: Entity<Session>,
     /// The banner type to show, chosen by the shell.
     pool: Option<Pool>,
-    table: Entity<TableState<PullTable>>,
+    table: PullTable,
+    /// The key (wish id) of the row selected.
+    selected: Option<SharedString>,
     shown: Option<Shown>,
     mode: Mode,
     /// Which rarities are listed: 5★, 4★, 3★.
@@ -84,45 +84,18 @@ pub struct HistoryView {
 }
 
 impl HistoryView {
-    pub fn new(session: Entity<Session>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(session: Entity<Session>, _: &mut Window, cx: &mut Context<Self>) -> Self {
         let library = session.read(cx).library().clone();
-        let delegate = PullTable::new(window.rem_size());
-        let table = cx.new(|cx| {
-            TableState::new(delegate, window, cx)
-                .sortable(true)
-                .col_movable(false)
-                // The columns size themselves to the table's width (see
-                // `PullTable`); the kit's resize handles would draw a rule
-                // down the header between every two.
-                .col_resizable(false)
-        });
         let subscriptions = vec![
             cx.observe(&library, |this, _, cx| this.refresh(cx)),
             cx.observe(&session, |this, _, cx| this.refresh(cx)),
-            // A sort moved the rows under the selection: clear it.
-            cx.observe(&table, |this, table, cx| {
-                if table.update(cx, |table, _| table.delegate_mut().take_resorted()) {
-                    table.update(cx, |table, cx| table.clear_selection(cx));
-                    this.selected_manual = None;
-                }
-            }),
-            cx.subscribe(&table, |this, table, event: &TableEvent, cx| {
-                if let TableEvent::SelectRow(row) = event {
-                    this.selected_manual = table
-                        .read(cx)
-                        .delegate()
-                        .pull(*row)
-                        .filter(|pull| pull.wish.source == Source::Manual)
-                        .map(|pull| pull.wish.clone());
-                    cx.notify();
-                }
-            }),
         ];
         Self {
             library,
             session,
             pool: None,
-            table,
+            table: PullTable::new(),
+            selected: None,
             shown: None,
             mode: Mode::Wishes,
             rarities: [true, true, true],
@@ -178,23 +151,15 @@ impl HistoryView {
             self.rarities = [true, true, true];
             self.mode = Mode::Wishes;
         }
-        // Row indexes now point at other wishes.
+        // The selected wish may be gone.
+        self.selected = None;
         self.selected_manual = None;
         self.subtitle = analysis.pool(pool).map(subtitle).unwrap_or_default().into();
         let rarities = self.rarities;
         let (table_analysis, table_data, table_images) =
             (analysis.clone(), data.clone(), images.clone());
-        self.table.update(cx, |table, cx| {
-            table.delegate_mut().set_pool(
-                table_analysis,
-                pool,
-                &table_data,
-                table_images,
-                rarities,
-            );
-            table.clear_selection(cx);
-            table.refresh(cx);
-        });
+        self.table
+            .set_pool(table_analysis, pool, &table_data, table_images, rarities);
         self.shown = Some(Shown {
             analysis,
             pool,
@@ -220,10 +185,7 @@ impl HistoryView {
     fn toggle(&mut self, rarity: Rarity, shown: bool, cx: &mut Context<Self>) {
         self.rarities[rarity_ix(rarity)] = shown;
         let filter = self.rarities;
-        self.table.update(cx, |table, cx| {
-            table.delegate_mut().set_filter(filter);
-            table.refresh(cx);
-        });
+        self.table.set_filter(filter);
         cx.notify();
     }
 }
@@ -250,7 +212,6 @@ impl Render for HistoryView {
                 };
                 cx.notify();
             }));
-        let theme = cx.theme();
         let filters =
             div()
                 .h_flex()
@@ -258,7 +219,7 @@ impl Render for HistoryView {
                 .children([Rarity::Five, Rarity::Four, Rarity::Three].map(|rarity| {
                     let on = self.rarities[rarity_ix(rarity)];
                     let color = match rarity {
-                        Rarity::Three => theme.blue,
+                        Rarity::Three => wish_ui::theme::palette(cx).blue,
                         rarity => wish_ui::theme::rarity(rarity, cx),
                     };
                     filter_chip(
@@ -315,43 +276,16 @@ impl Render for HistoryView {
                                 .child(
                                     // HeroUI's secondary table in the card:
                                     // the header's band set in from its
-                                    // edges, 14 px text, the rows taller than
-                                    // the kit's sizes for icons big enough to
-                                    // tell apart.
+                                    // edges, 14 px text, rows tall enough
+                                    // for icons big enough to tell apart.
                                     div().flex_1().min_h_0().px_2().pt_2().text_sm().child(
-                                        div()
-                                            .size_full()
-                                            // The table's width decides its columns' (see
-                                            // `PullTable`); known once laid out, applied on
-                                            // the next frame.
-                                            .on_prepaint({
-                                                let view = cx.entity().downgrade();
-                                                move |bounds, _, cx| {
-                                                    cx.defer(move |cx| {
-                                                        view.update(cx, |this, cx| {
-                                                            this.set_table_width(
-                                                                bounds.size.width,
-                                                                cx,
-                                                            )
-                                                        })
-                                                        .ok();
-                                                    })
-                                                }
-                                            })
-                                            .child(
-                                                DataTable::new(&self.table)
-                                                    .with_size(Size::Size(
-                                                        window.rem_size() * table::ROW_REMS,
-                                                    ))
-                                                    .header_row_height(
-                                                        window.rem_size() * table::HEADER_REMS,
-                                                    )
-                                                    .bordered(false)
-                                                    .accessibility_label(t!(
-                                                        "history-table-label",
-                                                        title = title.as_str()
-                                                    )),
-                                            ),
+                                        self.table.render(
+                                            t!("history-table-label", title = title.as_str())
+                                                .into(),
+                                            self.selected.clone(),
+                                            window,
+                                            cx,
+                                        ),
                                     ),
                                 )
                                 .child(self.render_pager(cx)),

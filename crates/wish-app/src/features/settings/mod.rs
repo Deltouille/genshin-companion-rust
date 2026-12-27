@@ -3,17 +3,17 @@
 //! recent imports and undoing one (`imports`), exports (`export`), the
 //! HoYoLAB login the keyring keeps (`hoyolab`), the image
 //! cache (`images`), counting by hand, and the game data. This file holds the
-//! page, its small groups, the layout (one centred column, or two on a wide
-//! window) and the rows every group is made of.
+//! page, its small groups, its three tabs (general, accounts, data: one
+//! centred column of groups each) and the rows every group is made of.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::switch::Switch;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
     Render, SharedString, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
     rems,
 };
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::StyledExt as _;
+use wish_ui::Switch;
 
 mod accounts;
 mod backups;
@@ -29,10 +29,8 @@ use crate::app::{Library, Session};
 use wish_core::i18n::Language;
 use wish_ui::{PageFrame, PickerEvent, PickerItem, PickerState, card, picker};
 
-/// A column of settings, in rems.
+/// The column of settings, in rems.
 const COLUMN_REMS: f32 = 48.;
-/// The room a page needs for two columns of settings side by side, in rems.
-const TWO_COLUMNS_REMS: f32 = 84.;
 
 /// The Settings page.
 ///
@@ -51,6 +49,8 @@ pub struct SettingsPage {
     session: Entity<Session>,
     /// The interface's language: the system's (`None`) or one chosen.
     language: Entity<PickerState<Option<Language>>>,
+    /// The tab shown.
+    tab: SettingsTab,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -83,11 +83,12 @@ impl SettingsPage {
             library,
             session,
             language,
+            tab: SettingsTab::General,
             _subscriptions: subscriptions,
         }
     }
 
-    fn language_group(&self, cx: &App) -> gpui_kit::Div {
+    fn language_group(&self, cx: &App) -> gpui::Div {
         group(
             t!("settings-group-language"),
             vec![row(
@@ -111,7 +112,7 @@ impl SettingsPage {
     }
 
     /// Counting wishes by hand, like paimon.moe's manual mode: on or off.
-    fn counting_group(&self, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn counting_group(&self, cx: &mut Context<Self>) -> gpui::Div {
         let manual_counting = self.library.read(cx).settings(cx).manual_counting;
         group(
             t!("settings-group-counting"),
@@ -132,7 +133,7 @@ impl SettingsPage {
 
     /// The game data the wish history reads: where it comes from, and what
     /// was wrong with a newer copy in the game-data folder.
-    fn game_data_group(&self, cx: &App) -> gpui_kit::Div {
+    fn game_data_group(&self, cx: &App) -> gpui::Div {
         let library = self.library.read(cx);
         let game_data_warning = library.game_data_warning().cloned();
         let source = library.data().map(|data| {
@@ -160,10 +161,13 @@ impl SettingsPage {
             .chain(game_data_warning.map(|warning| {
                 row(
                     t!("settings-game-data-folder"),
-                    div().text_sm().text_color(cx.theme().warning).child(t!(
-                        "settings-game-data-partial",
-                        warning = warning.to_string()
-                    )),
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().colors.warning.color)
+                        .child(t!(
+                            "settings-game-data-partial",
+                            warning = warning.to_string()
+                        )),
                     div(),
                 )
             }))
@@ -181,73 +185,80 @@ impl SettingsPage {
 }
 
 impl Render for SettingsPage {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.render_settings(window, cx)
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render_tabs(cx)
+    }
+}
+
+/// A tab of the settings: the groups it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsTab {
+    /// The language, counting by hand, the images, the game data.
+    General,
+    /// The accounts and the HoYoLAB login.
+    Accounts,
+    /// The data folder, its backups and mirror, the imports, the exports.
+    Data,
+}
+
+impl SettingsTab {
+    const ALL: [SettingsTab; 3] = [
+        SettingsTab::General,
+        SettingsTab::Accounts,
+        SettingsTab::Data,
+    ];
+
+    fn label(self) -> String {
+        match self {
+            SettingsTab::General => t!("settings-tab-general"),
+            SettingsTab::Accounts => t!("settings-tab-accounts"),
+            SettingsTab::Data => t!("settings-tab-data"),
+        }
     }
 }
 
 impl SettingsPage {
-    fn render_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let data = self.data_group(cx);
-        let recent = self.imports_group(cx);
-        let export = self.export_group(cx);
-        let counting = self.counting_group(cx);
-        let game_data = self.game_data_group(cx);
-        let images = self.images_group(cx);
-        let language = self.language_group(cx);
-        let accounts = self.accounts_group(cx);
-        let hoyolab = self.hoyolab_group(cx);
-        // A centred column; on a wide window, two: the data and its imports
-        // on the left, the rest on the right.
-        let room = crate::shell::content_width(window, cx) / window.rem_size();
-        let wide = room >= TWO_COLUMNS_REMS;
-        let body = if wide {
-            div()
-                .grid()
-                .grid_cols(2)
-                .gap_6()
-                .items_start()
-                .child(
-                    div()
-                        .v_flex()
-                        .gap_6()
-                        .child(accounts)
-                        .child(data)
-                        .child(recent),
-                )
-                .child(
-                    div()
-                        .v_flex()
-                        .gap_6()
-                        .child(language)
-                        .child(hoyolab)
-                        .child(export)
-                        .child(images)
-                        .child(counting)
-                        .child(game_data),
-                )
-        } else {
-            div()
-                .v_flex()
-                .gap_6()
-                .child(language)
-                .child(accounts)
-                .child(hoyolab)
-                .child(data)
-                .child(recent)
-                .child(export)
-                .child(counting)
-                .child(game_data)
-                .child(images)
+    /// Shows tab `tab` (the screenshot tool uses it).
+    pub fn show_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        cx.notify();
+    }
+
+    /// The settings as tabs: one column of the groups of the tab shown.
+    fn render_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let groups: Vec<gpui::Div> = match self.tab {
+            SettingsTab::General => vec![
+                self.language_group(cx),
+                self.counting_group(cx),
+                self.images_group(cx),
+                self.game_data_group(cx),
+            ],
+            SettingsTab::Accounts => vec![self.accounts_group(cx), self.hoyolab_group(cx)],
+            SettingsTab::Data => vec![
+                self.data_group(cx),
+                self.imports_group(cx),
+                self.export_group(cx),
+            ],
         };
-        let width = if wide {
-            2. * COLUMN_REMS + 1.5
-        } else {
-            COLUMN_REMS
-        };
-        PageFrame::new(t!("settings-title"), body)
-            .max_width(rems(width))
-            .into_any_element()
+        let current = SettingsTab::ALL.iter().position(|tab| *tab == self.tab);
+        let tabs = SettingsTab::ALL
+            .iter()
+            .fold(wish_ui::Segmented::new("settings-tabs"), |tabs, tab| {
+                tabs.option(tab.label())
+            })
+            .selected(current.unwrap_or(0))
+            .on_select(cx.listener(|this, ix: &usize, _, cx| {
+                if let Some(tab) = SettingsTab::ALL.get(*ix) {
+                    this.show_tab(*tab, cx);
+                }
+            }));
+        PageFrame::new(
+            t!("settings-title"),
+            div().v_flex().gap_6().children(groups),
+        )
+        .toolbar(div().h_flex().child(tabs))
+        .max_width(rems(COLUMN_REMS))
+        .into_any_element()
     }
 }
 
@@ -276,8 +287,8 @@ fn language_index(chosen: Option<Language>) -> usize {
 }
 
 /// A titled group of settings on one card, its rows split by hairlines.
-fn group(title: String, rows: Vec<AnyElement>, cx: &App) -> gpui_kit::Div {
-    let border = cx.theme().border;
+fn group(title: String, rows: Vec<AnyElement>, cx: &App) -> gpui::Div {
+    let border = cx.theme().colors.border;
     div()
         .v_flex()
         .gap_2()
@@ -286,7 +297,7 @@ fn group(title: String, rows: Vec<AnyElement>, cx: &App) -> gpui_kit::Div {
                 .px_1()
                 .text_sm()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.theme().colors.muted)
                 .child(title),
         )
         .child(
@@ -325,9 +336,9 @@ fn row(
 }
 
 /// Muted help text under a setting's name.
-fn help(text: impl Into<SharedString>, cx: &App) -> gpui_kit::Div {
+fn help(text: impl Into<SharedString>, cx: &App) -> gpui::Div {
     div()
         .text_sm()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(cx.theme().colors.muted)
         .child(text.into())
 }

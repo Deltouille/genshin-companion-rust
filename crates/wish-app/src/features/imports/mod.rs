@@ -8,12 +8,10 @@
 pub(crate) mod good;
 pub(crate) mod hoyolab;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::{
-    App, Div, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div, rems,
-};
+use gpui::{App, Div, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div, rems};
+use herogpui::theme::ActiveTheme as _;
+use wish_ui::Button;
+use wish_ui::StyledExt as _;
 use wish_ui::{PageFrame, button, card, card_title};
 
 use crate::features::wishes::import::{import_file_button, import_game_button};
@@ -23,7 +21,7 @@ use crate::shell::{ImportGood, SyncFromHoyolab};
 pub fn hoyolab_sync_button() -> Button {
     button("sync-hoyolab")
         .label(t!("imports-sync-button"))
-        .icon(gpui_kit::assets::IconName::CloudDownload)
+        .icon(wish_ui::IconName::CloudDownload)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(SyncFromHoyolab), cx))
 }
 
@@ -31,7 +29,7 @@ pub fn hoyolab_sync_button() -> Button {
 pub fn good_import_button() -> Button {
     button("import-good")
         .label(t!("imports-good-button"))
-        .icon(gpui_kit::assets::IconName::FolderOpen)
+        .icon(wish_ui::IconName::FolderOpen)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(ImportGood), cx))
 }
 
@@ -50,7 +48,7 @@ impl Imports {
 
 impl RenderOnce for Imports {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.theme().colors.muted;
         let text = |text: String| div().text_sm().child(text);
         let source = |title: String, body: Div, buttons: Div, cx: &App| {
             card(cx)

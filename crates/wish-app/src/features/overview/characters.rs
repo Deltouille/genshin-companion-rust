@@ -3,13 +3,10 @@
 //! collection grew with the game's versions; constellations, levels and
 //! talents; what raising them cost; then by element, weapon and region.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::chart::AreaChart;
-use gpui_kit::{
+use gpui::{
     App, Div, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div, img, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::archive::ArchiveData;
 use wish_core::collection::{
     CharacterStats, Collection, Constellations, LEVEL_BRACKETS, MAX_TALENT, TALENT_BRACKETS, Tally,
@@ -17,6 +14,8 @@ use wish_core::collection::{
 };
 use wish_core::model::Rarity;
 use wish_core::planner::{CROWN, EXP_BOOKS, Level, MORA, PlannerData, ResinOptions, Role};
+use wish_ui::StyledExt as _;
+use wish_ui::chart::AreaChart;
 use wish_ui::{
     Donut, DonutSlice, big_number, button, card, card_title, format, legend, stat, stat_tile, theme,
 };
@@ -76,7 +75,7 @@ pub(super) fn characters_tab(tab: CharactersTab, window: &mut Window, cx: &mut A
     }
     let stats = CharacterStats::of(owned, planner, archive);
     let room = card_room(window, cx);
-    let foreground = cx.theme().foreground;
+    let foreground = cx.theme().colors.foreground;
     let count = |n: usize| format::count(n as u64);
     let of = |tally: Tally| t!("overview-of", total = tally.total);
 
@@ -219,7 +218,7 @@ pub(super) fn characters_tab(tab: CharactersTab, window: &mut Window, cx: &mut A
 fn by_version(versions: &[VersionTally], cx: &App) -> impl IntoElement {
     // The characters out: the muted colour, a backdrop; the account's: the
     // chart blue, which passes the dataviz validator on both card surfaces.
-    let released = cx.theme().muted_foreground;
+    let released = cx.theme().colors.muted;
     let owned = theme::rarity_chart(Rarity::Three, cx);
     let most = versions.last().map_or(0, |version| version.released);
     let (top, y_ticks) = wish_ui::axis::round_axis(u32::try_from(most).unwrap_or(u32::MAX), 6);
@@ -326,7 +325,7 @@ fn invested(
     room: f32,
     cx: &App,
 ) -> Div {
-    let foreground = cx.theme().foreground;
+    let foreground = cx.theme().colors.foreground;
     let spent = |id| stats.invested.get(&id).copied().unwrap_or(0);
     let material = |id| planner.material(id);
     // A material by its icon and name in the game data.
@@ -397,7 +396,7 @@ fn invested(
             .child(
                 div()
                     .text_sm()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().colors.muted)
                     .child(t!("overview-invested-help")),
             )
             .child(tile_grid(count, INVESTED_REMS, room).children(tiles)),

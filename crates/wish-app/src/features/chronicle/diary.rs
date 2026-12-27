@@ -2,9 +2,9 @@
 //! primogems of every month kept, where the month's came from, its days, and
 //! every reward it logged.
 
-use gpui_kit::component::chart::AreaChart;
-use gpui_kit::component::scroll::ScrollableElement as _;
 use wish_core::chronicle::DiaryRecord;
+use wish_ui::ScrollExt as _;
+use wish_ui::chart::AreaChart;
 use wish_ui::{Donut, DonutSlice};
 
 use super::model::DiaryMonth;
@@ -88,7 +88,7 @@ pub(super) fn page(all: &[DiaryRecord], record: &DiaryRecord, room: f32, cx: &Ap
                         card_title(t!("chronicle-log"), cx).child(
                             div()
                                 .text_sm()
-                                .text_color(theme.muted_foreground)
+                                .text_color(theme.colors.muted)
                                 .child(t!("chronicle-log-count", count = log_count)),
                         ),
                     )
@@ -105,13 +105,13 @@ pub(super) fn page(all: &[DiaryRecord], record: &DiaryRecord, room: f32, cx: &Ap
                                         .py_1p5()
                                         .text_sm()
                                         .when(ix > 0, |this| {
-                                            this.border_t_1().border_color(theme.border)
+                                            this.border_t_1().border_color(theme.colors.border)
                                         })
                                         .child(
                                             div()
                                                 .w(rems(11.))
                                                 .flex_none()
-                                                .text_color(theme.muted_foreground)
+                                                .text_color(theme.colors.muted)
                                                 .child(when),
                                         )
                                         .child(div().flex_1().min_w_0().truncate().child(action))
@@ -125,12 +125,7 @@ pub(super) fn page(all: &[DiaryRecord], record: &DiaryRecord, room: f32, cx: &Ap
                     ),
             )
         })
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(kept),
-        )
+        .child(div().text_sm().text_color(theme.colors.muted).child(kept))
         .into_any_element()
 }
 

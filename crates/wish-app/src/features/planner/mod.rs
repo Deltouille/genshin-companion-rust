@@ -36,16 +36,15 @@ mod sections;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{CustomItem, MaterialId, PlanTarget, Role, exp_series};
+use wish_ui::IconName;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
 
 use crate::app::{Library, Session};
 use controls::{Controls, Move};
@@ -165,14 +164,15 @@ impl PlannerView {
     }
 
     /// Asks how many of material `id` (and the rest of its series) the
-    /// player has.
+    /// player has; with what the plan makes of it when `plan_shown`.
     pub(crate) fn open_inventory_of(
         &mut self,
         id: MaterialId,
+        plan_shown: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_inventory_for(CustomItem::Material(id), window, cx);
+        self.open_inventory_for(CustomItem::Material(id), plan_shown, window, cx);
     }
 
     /// Moves entry `id` to where entry `onto` is.
@@ -287,8 +287,10 @@ impl PlannerView {
         let (drag, drop, resin) = (view.clone(), view.clone(), view);
         Actions {
             open_material: Rc::new(move |item, window, cx| {
-                open.update(cx, |view, cx| view.open_inventory_for(item, window, cx))
-                    .ok();
+                open.update(cx, |view, cx| {
+                    view.open_inventory_for(item, true, window, cx)
+                })
+                .ok();
             }),
             edit: Rc::new(move |id, window, cx| {
                 edit.update(cx, |view, cx| view.edit_custom(id, window, cx))
@@ -376,7 +378,7 @@ impl Render for PlannerView {
                         )
                         .child(
                             div()
-                                .text_color(cx.theme().muted_foreground)
+                                .text_color(cx.theme().colors.muted)
                                 .child(t!("planner-empty-help")),
                         ),
                 )
@@ -466,6 +468,7 @@ impl PlannerView {
     fn open_inventory_for(
         &mut self,
         item: CustomItem,
+        plan_shown: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -508,12 +511,12 @@ impl PlannerView {
             }],
         };
         if !materials.is_empty() {
-            self.open_inventory(materials, window, cx);
+            self.open_inventory(materials, plan_shown, window, cx);
         }
     }
 }
 
 /// Shows a notice if a plan write fails.
-fn report_plan<T: 'static>(task: gpui_kit::Task<anyhow::Result<T>>, cx: &mut App) {
+fn report_plan<T: 'static>(task: gpui::Task<anyhow::Result<T>>, cx: &mut App) {
     crate::app::notices::report(task, t!("planner-not-saved"), cx);
 }

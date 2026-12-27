@@ -1,14 +1,14 @@
 //! The frame of every page: its title row, actions and toolbar, then the
 //! body, scrolling or not, centred in a column or not.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::ScrollExt as _;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Rems, RenderOnce, SharedString, Styled as _, Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 
 /// Page layout shared by every page: a title row, then the content below it.
 /// The title stands alone, without an icon (the user's choice).
@@ -102,7 +102,7 @@ impl RenderOnce for PageFrame {
                                     this.child(
                                         div()
                                             .text_sm()
-                                            .text_color(theme.muted_foreground)
+                                            .text_color(theme.colors.muted)
                                             .child(subtitle),
                                     )
                                 }),

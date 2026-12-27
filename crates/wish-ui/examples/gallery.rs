@@ -7,16 +7,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail};
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeMode};
-use gpui_kit::{
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
+
+use gpui::{
     AppContext as _, Context, HeadlessAppContext, IntoElement, ParentElement as _, Render,
     Styled as _, Window, div, px, rems, size,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::{Pool, Rarity};
-use wish_ui::ButtonExt as _;
+use wish_ui::Icon;
+
 use wish_ui::{
     Donut, DonutSlice, PageFrame, Pager, Segmented, badge, big_number, button, card, card_title,
     filter_chip, icon_button, item_tile, pool_icon, stat_label, stat_tile, theme,
@@ -26,7 +27,7 @@ struct Gallery;
 
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = cx.theme();
+        let colors = cx.theme().colors.clone();
         let (gold, purple) = (
             theme::rarity(Rarity::Five, cx),
             theme::rarity(Rarity::Four, cx),
@@ -65,10 +66,10 @@ impl Render for Gallery {
             div()
                 .h_flex()
                 .gap_2()
-                .child(badge("Won", theme::soft(colors.green), cx))
-                .child(badge("Lost", theme::soft(colors.red), cx))
+                .child(badge("Won", theme::soft(theme::palette(cx).green), cx))
+                .child(badge("Lost", theme::soft(theme::palette(cx).red), cx))
                 .child(badge("Guaranteed", theme::soft(gold), cx))
-                .child(badge("50/50", (colors.muted_foreground, colors.muted), cx)),
+                .child(badge("50/50", (colors.muted, colors.default.color), cx)),
         );
         let tiles_row = section("item_tile (rarity gradient, no icon)").child(
             div()
@@ -82,7 +83,7 @@ impl Render for Gallery {
             div().h_flex().gap_3().children(
                 Pool::ALL
                     .iter()
-                    .map(|pool| Icon::new(pool_icon(*pool)).text_color(colors.primary)),
+                    .map(|pool| Icon::new(pool_icon(*pool)).text_color(colors.accent.color)),
             ),
         );
         let buttons = section("button, icon_button").child(
@@ -107,7 +108,13 @@ impl Render for Gallery {
                 )
                 .child(filter_chip("five", "5★", gold, true, cx))
                 .child(filter_chip("four", "4★", purple, true, cx))
-                .child(filter_chip("three", "3★", colors.blue, false, cx)),
+                .child(filter_chip(
+                    "three",
+                    "3★",
+                    wish_ui::theme::palette(cx).blue,
+                    false,
+                    cx,
+                )),
         );
         let pager = section("Pager").child(Pager::new("pager").page(4).pages(17));
         let labels = section("stat_label").child(stat_label("5★ pity", cx));
@@ -161,28 +168,24 @@ fn main() -> Result<()> {
     };
     std::fs::create_dir_all(out_dir)?;
 
-    let platform = gpui_kit::platform::current_platform(true);
+    let platform = herogpui::platform::current_platform(true);
     let mut cx = HeadlessAppContext::with_platform(
         platform.text_system(),
         Arc::new(wish_ui::UiAssets),
-        gpui_kit::platform::current_headless_renderer,
+        herogpui::platform::current_headless_renderer,
     );
     cx.update(|cx| {
-        gpui_kit::init(cx);
         wish_ui::init(cx);
+        cx.set_reduce_motion(true);
     });
-    let (window, _) = cx.update(|cx| {
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(
-                gpui_kit::Bounds::centered(None, size(px(1280.), px(820.)), cx),
-            )),
-            ..Default::default()
-        };
-        gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Gallery))
+    let window = cx.open_window(size(px(1280.), px(820.)), |window, cx| {
+        let gallery = cx.new(|_| Gallery);
+        cx.new(|cx| wish_ui::Root::new(gallery, window, cx))
     })?;
+    let window: gpui::AnyWindowHandle = window.into();
 
-    for (name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-        cx.update(|cx| Theme::change(mode, None, cx));
+    for (name, dark) in [("light", false), ("dark", true)] {
+        cx.update(|cx| wish_ui::theme::set_dark(dark, cx));
         // Nothing else changes, so ask for a new frame in the new theme.
         cx.update_window(window, |_, window, _| window.refresh())?;
         cx.run_until_parked();

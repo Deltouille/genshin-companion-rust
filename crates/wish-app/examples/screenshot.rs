@@ -12,8 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
-use gpui_kit::component::{Theme, ThemeMode, WindowExt as _};
-use gpui_kit::{AppContext as _, HeadlessAppContext};
+use gpui::{AppContext as _, HeadlessAppContext};
 use wish_app::app::{Notice, notify};
 use wish_app::{
     ArchivePage, ChroniclePage, ImportFromGame, Library, OverviewTab, Page, Services, Shell,
@@ -25,6 +24,7 @@ use wish_core::model::Pool;
 use wish_core::planner::{
     CharacterGoal, CustomItem, CustomMaterials, Level, PlanTarget, PlannerData, Role, WeaponGoal,
 };
+use wish_ui::WindowExt as _;
 
 fn main() -> Result<()> {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
@@ -33,11 +33,11 @@ fn main() -> Result<()> {
     };
     std::fs::create_dir_all(out_dir)?;
 
-    let platform = gpui_kit::platform::current_platform(true);
+    let platform = herogpui::platform::current_platform(true);
     let mut cx = HeadlessAppContext::with_platform(
         platform.text_system(),
         Arc::new(wish_app::AppAssets),
-        gpui_kit::platform::current_headless_renderer,
+        herogpui::platform::current_headless_renderer,
     );
     // SCREENSHOT_LANGUAGE=fr shoots the pages in French; English otherwise,
     // whatever the data folder's settings say, so captures compare.
@@ -68,29 +68,27 @@ fn main() -> Result<()> {
         ..Services::network()
     };
     let library = cx.update(|cx| cx.new(|cx| Library::open(paths, services, cx)));
-    let (window, shell) = cx.update(|cx| {
-        let library = library.clone();
-        let mut options = wish_app::window_options(cx);
-        // SCREENSHOT_HEIGHT=1600 renders a taller window, to review a whole page;
-        // SCREENSHOT_WIDTH=2000 a wider one (1280 by default).
-        let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<f32>().ok());
-        let (width, height) = (env("SCREENSHOT_WIDTH"), env("SCREENSHOT_HEIGHT"));
-        if width.is_some() || height.is_some() {
-            options.window_bounds = Some(gpui_kit::WindowBounds::Windowed(
-                // At the origin rather than centred, which would clamp it to the display.
-                gpui_kit::Bounds::new(
-                    gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
-                    gpui_kit::size(
-                        gpui_kit::px(width.unwrap_or(1280.)),
-                        gpui_kit::px(height.unwrap_or(820.)),
-                    ),
-                ),
-            ));
-        }
-        gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Shell::new(library, window, cx))
-        })
-    })?;
+    // SCREENSHOT_HEIGHT=1600 renders a taller window, to review a whole page;
+    // SCREENSHOT_WIDTH=2000 a wider one (1280 by default).
+    let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<f32>().ok());
+    let (width, height) = (env("SCREENSHOT_WIDTH"), env("SCREENSHOT_HEIGHT"));
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let root = {
+        let (library, opened) = (library.clone(), opened.clone());
+        cx.open_window(
+            gpui::size(
+                gpui::px(width.unwrap_or(1280.)),
+                gpui::px(height.unwrap_or(820.)),
+            ),
+            move |window, cx| {
+                let shell = cx.new(|cx| Shell::new(library, window, cx));
+                *opened.borrow_mut() = Some(shell.clone());
+                cx.new(|cx| Shell::window_root(shell, window, cx))
+            },
+        )?
+    };
+    let window: gpui::AnyWindowHandle = root.into();
+    let shell = opened.borrow_mut().take().context("the window opened")?;
     cx.run_until_parked();
 
     let pages = [
@@ -284,41 +282,85 @@ fn main() -> Result<()> {
         drop(task);
     }
 
-    for (mode_name, mode) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
-        cx.update(|cx| Theme::change(mode, None, cx));
+    for (mode_name, dark) in [("light", false), ("dark", true)] {
+        cx.update(|cx| wish_ui::theme::set_dark(dark, cx));
         for (name, page) in pages {
             cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(page, cx)));
             cx.run_until_parked();
             shoot(&mut cx, format!("{name}-{mode_name}"))?;
         }
-
-        // A click at `at`, then Escape, as the player would.
-        let click = |cx: &mut HeadlessAppContext, at: gpui_kit::Point<gpui_kit::Pixels>| {
-            cx.update_window(window, |_, window, cx| {
-                for event in [
-                    gpui_kit::PlatformInput::MouseDown(gpui_kit::MouseDownEvent {
-                        button: gpui_kit::MouseButton::Left,
-                        position: at,
-                        modifiers: gpui_kit::Modifiers::default(),
-                        click_count: 1,
-                        first_mouse: false,
-                    }),
-                    gpui_kit::PlatformInput::MouseUp(gpui_kit::MouseUpEvent {
-                        button: gpui_kit::MouseButton::Left,
-                        position: at,
-                        modifiers: gpui_kit::Modifiers::default(),
-                        click_count: 1,
-                    }),
-                ] {
-                    window.dispatch_event(event, cx);
-                }
+        // The settings' other two tabs (the pages above show the first).
+        for (tab, name) in [
+            (wish_app::SettingsTab::Accounts, "settings-accounts"),
+            (wish_app::SettingsTab::Data, "settings-data"),
+        ] {
+            cx.update(|cx| shell.update(cx, |shell, cx| shell.show_settings_tab(tab, cx)));
+            cx.run_until_parked();
+            // The tabs' marker slides to the tab shown.
+            for _ in 0..2 {
+                std::thread::sleep(Duration::from_millis(300));
+                cx.advance_clock(Duration::from_millis(300));
+                cx.update_window(window, |_, window, _| window.refresh())?;
+                cx.run_until_parked();
+            }
+            shoot(&mut cx, format!("{name}-{mode_name}"))?;
+        }
+        cx.update(|cx| {
+            shell.update(cx, |shell, cx| {
+                shell.show_settings_tab(wish_app::SettingsTab::General, cx)
             })
+        });
+
+        // A click at `at`, as the player makes one): the pointer moves there,
+        // presses, frames are drawn while it is held (a press restyles what
+        // is under it), then it lets go.
+        let click = |cx: &mut HeadlessAppContext, at: gpui::Point<gpui::Pixels>| {
+            let dispatch = |cx: &mut HeadlessAppContext, event: gpui::PlatformInput| {
+                cx.update_window(window, |_, window, cx| {
+                    window.dispatch_event(event, cx);
+                    window.refresh();
+                })
+            };
+            dispatch(
+                cx,
+                gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+                    position: at,
+                    pressed_button: None,
+                    modifiers: gpui::Modifiers::default(),
+                }),
+            )?;
+            cx.run_until_parked();
+            dispatch(
+                cx,
+                gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
+                    button: gpui::MouseButton::Left,
+                    position: at,
+                    modifiers: gpui::Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+            )?;
+            for _ in 0..3 {
+                std::thread::sleep(Duration::from_millis(40));
+                cx.advance_clock(Duration::from_millis(40));
+                cx.update_window(window, |_, window, _| window.refresh())?;
+                cx.run_until_parked();
+            }
+            dispatch(
+                cx,
+                gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
+                    button: gpui::MouseButton::Left,
+                    position: at,
+                    modifiers: gpui::Modifiers::default(),
+                    click_count: 1,
+                }),
+            )
         };
         let escape = |cx: &mut HeadlessAppContext| {
             cx.update_window(window, |_, window, cx| {
                 window.dispatch_event(
-                    gpui_kit::PlatformInput::KeyDown(gpui_kit::KeyDownEvent {
-                        keystroke: gpui_kit::Keystroke::parse("escape").expect("a keystroke"),
+                    gpui::PlatformInput::KeyDown(gpui::KeyDownEvent {
+                        keystroke: gpui::Keystroke::parse("escape").expect("a keystroke"),
                         is_held: false,
                         prefer_character_input: false,
                     }),
@@ -326,6 +368,26 @@ fn main() -> Result<()> {
                 );
             })
         };
+
+        // The Spiral Abyss's periods, opened by a click on their picker (at
+        // the page's top right, left of Sync from HoYoLAB).
+        cx.update(|cx| {
+            shell.update(cx, |shell, cx| {
+                shell.navigate(Page::Chronicle(ChroniclePage::Abyss), cx)
+            })
+        });
+        cx.run_until_parked();
+        let width = cx.update_window(window, |_, window, _| window.viewport_size().width)?;
+        click(&mut cx, gpui::point(width - gpui::px(380.), gpui::px(104.)))?;
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(400));
+            cx.advance_clock(Duration::from_millis(400));
+            cx.update_window(window, |_, window, _| window.refresh())?;
+            cx.run_until_parked();
+        }
+        shoot(&mut cx, format!("chronicle-periods-{mode_name}"))?;
+        escape(&mut cx)?;
+        cx.run_until_parked();
 
         // The account menu, opened over the overview by a click on the
         // avatar (the navbar's last 36 px button, 24 px in from the edge),
@@ -337,10 +399,14 @@ fn main() -> Result<()> {
         });
         cx.run_until_parked();
         let width = cx.update_window(window, |_, window, _| window.viewport_size().width)?;
-        click(
-            &mut cx,
-            gpui_kit::point(width - gpui_kit::px(42.), gpui_kit::px(32.)),
-        )?;
+        click(&mut cx, gpui::point(width - gpui::px(42.), gpui::px(32.)))?;
+        // The menu's entrance animates on the wall clock: let it finish.
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(400));
+            cx.advance_clock(Duration::from_millis(400));
+            cx.update_window(window, |_, window, _| window.refresh())?;
+            cx.run_until_parked();
+        }
         shoot(&mut cx, format!("account-menu-{mode_name}"))?;
         escape(&mut cx)?;
         cx.update_window(window, |_, window, cx| {
@@ -385,10 +451,7 @@ fn main() -> Result<()> {
             }
             // A click on the wish counter's icon, the rail's second entry
             // (under the mark, 64 px, and the Overview, 4 + 36 + 2 px).
-            click(
-                &mut cx,
-                gpui_kit::point(gpui_kit::px(24.), gpui_kit::px(124.)),
-            )?;
+            click(&mut cx, gpui::point(gpui::px(24.), gpui::px(124.)))?;
             slide(&mut cx)?;
             shoot(&mut cx, format!("rail-menu-{mode_name}"))?;
             escape(&mut cx)?;
@@ -599,6 +662,28 @@ fn main() -> Result<()> {
             cx.advance_clock(Duration::from_secs(1));
             cx.run_until_parked();
         }
+        // The same dialog from the materials' page: the fields alone, over
+        // the page, on the talent book's series.
+        cx.update(|cx| {
+            shell.update(cx, |shell, cx| {
+                shell.navigate(Page::Archive(ArchivePage::Resources), cx)
+            })
+        });
+        cx.update_window(window, |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.edit_material(104314, window, cx))
+        })?;
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(400));
+            cx.advance_clock(Duration::from_millis(400));
+            cx.update_window(window, |_, window, _| window.refresh())?;
+            cx.run_until_parked();
+        }
+        shoot(&mut cx, format!("resources-edit-{mode_name}"))?;
+        cx.update_window(window, |_, window, cx| window.close_dialog(cx))?;
+        cx.advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        cx.update(|cx| shell.update(cx, |shell, cx| shell.navigate(Page::Planner, cx)));
+        cx.run_until_parked();
         // "Add a character": the cards, what the account owns first.
         cx.update_window(window, |_, window, cx| {
             shell.update(cx, |shell, cx| shell.open_planner_add(false, window, cx))
@@ -746,6 +831,15 @@ fn main() -> Result<()> {
         });
         settle(&mut cx)?;
         shoot(&mut cx, format!("characters-{mode_name}"))?;
+        // A click on the third owned card's star (Amber's on the sample save)
+        // makes it a favourite; a second click takes it back.
+        for shot in ["characters-favourite", ""] {
+            click(&mut cx, gpui::point(gpui::px(650.), gpui::px(274.)))?;
+            settle(&mut cx)?;
+            if !shot.is_empty() {
+                shoot(&mut cx, format!("{shot}-{mode_name}"))?;
+            }
+        }
         // The filters, in their sheet.
         cx.update_window(window, |_, window, cx| {
             shell.update(cx, |shell, cx| shell.open_character_filters(window, cx))

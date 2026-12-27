@@ -4,7 +4,7 @@
 //! dialog it shoots this way. Each one first shows the page the dialog belongs
 //! to, then asks that page's entity to open it.
 
-use gpui_kit::{AppContext as _, Context, Entity, Focusable as _, ParentElement as _, Window};
+use gpui::{AppContext as _, Context, Entity, Focusable as _, ParentElement as _, Window};
 use wish_core::model::{AccountId, Pool};
 use wish_core::planner::MaterialId;
 use wish_ui::form_dialog;
@@ -13,6 +13,7 @@ use super::{ArchivePage, ImportFile, ImportFromGame, ImportGood, Page, Shell, Sy
 use crate::app::library::LoadState;
 use crate::features::imports::good::GoodImport;
 use crate::features::imports::hoyolab::HoyolabSync;
+use crate::features::settings::SettingsTab;
 
 impl Shell {
     /// Opens the character list's filter sheet (the screenshot tool uses it).
@@ -63,11 +64,28 @@ impl Shell {
             .update(cx, |planner, cx| planner.open_add(kind, window, cx));
     }
 
-    /// Asks how many of material `id` the player has.
+    /// Asks how many of material `id` the player has, on the planner's page,
+    /// with what the plan makes of it (the screenshot tool uses it).
     pub fn open_inventory(&mut self, id: MaterialId, window: &mut Window, cx: &mut Context<Self>) {
         self.navigate(Page::Planner, cx);
-        self.planner
-            .update(cx, |planner, cx| planner.open_inventory_of(id, window, cx));
+        self.planner.update(cx, |planner, cx| {
+            planner.open_inventory_of(id, true, window, cx)
+        });
+    }
+
+    /// Asks how many of material `id` the player has, over the page shown
+    /// (the materials' page): the fields alone, without the plan.
+    pub fn edit_material(&mut self, id: MaterialId, window: &mut Window, cx: &mut Context<Self>) {
+        self.planner.update(cx, |planner, cx| {
+            planner.open_inventory_of(id, false, window, cx)
+        });
+    }
+
+    /// Shows tab `tab` of the settings (the screenshot tool uses it).
+    pub fn show_settings_tab(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
+        self.navigate(Page::Settings, cx);
+        self.settings
+            .update(cx, |settings, cx| settings.show_tab(tab, cx));
     }
 
     /// Opens the options of the planner's resin estimate (the screenshot tool

@@ -2,14 +2,14 @@
 //! hole, and beside it each slice's count and share, so the numbers carry a
 //! slice too thin to see.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::chart::PieChart;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use crate::StyledExt as _;
+use crate::chart::PieChart;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, ElementId, FontWeight, Hsla, IntoElement, ParentElement as _, RenderOnce,
     SharedString, Styled as _, Window, div, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 
 use super::{card, card_title};
 use crate::format;
@@ -124,7 +124,7 @@ impl RenderOnce for Donut {
                     div()
                         .w_16()
                         .text_right()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .child(format::share(share(slice.count))),
                 )
         });
@@ -165,7 +165,7 @@ impl RenderOnce for Donut {
                                     .child(
                                         div()
                                             .text_xs()
-                                            .text_color(theme.muted_foreground)
+                                            .text_color(theme.colors.muted)
                                             .child(self.caption),
                                     ),
                             ),
@@ -173,11 +173,9 @@ impl RenderOnce for Donut {
                     .items_center()
                     .child(div().v_flex().gap_1p5().text_sm().children(legend)),
             )
-            .children(self.footer.map(|footer| {
-                div()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child(footer)
-            }))
+            .children(
+                self.footer
+                    .map(|footer| div().text_sm().text_color(theme.colors.muted).child(footer)),
+            )
     }
 }

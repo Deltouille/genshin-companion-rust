@@ -14,7 +14,7 @@
 //!   queued by [`Library`] and always finish; a cancelled flow only loses
 //!   its next step (a dialog, a notification).
 
-use gpui_kit::{App, Context, Entity, Subscription, Task};
+use gpui::{App, Context, Entity, Subscription, Task};
 use wish_core::model::{AccountId, Pool};
 
 use super::library::{AccountSummary, Library};

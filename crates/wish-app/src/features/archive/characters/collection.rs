@@ -3,23 +3,21 @@
 //! (level, constellation, talents). Every change saves at once; a removal
 //! asks first, since it forgets what was entered.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement as _, Styled as _,
     Window, div, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::collection::{MAX_CONSTELLATION, MAX_TALENT, OwnedCharacter};
 use wish_core::model::AccountId;
 use wish_core::planner::Level;
+use wish_ui::IconName;
+use wish_ui::StyledExt as _;
 
 use super::CharactersView;
 use crate::app::notices::{report, report_outcome};
-use gpui_kit::prelude::FluentBuilder as _;
-use wish_ui::{
-    ButtonExt as _, Segmented, button, card, card_title, confirm_destructive, icon_button, picker,
-};
+use gpui::prelude::FluentBuilder as _;
+use wish_ui::{Segmented, button, card, card_title, confirm_destructive, icon_button, picker};
 
 impl CharactersView {
     /// The account whose characters are shown: the account menu's.
@@ -140,7 +138,7 @@ impl CharactersView {
         name: &str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
+        let muted = cx.theme().colors.muted;
         let gold = wish_ui::theme::rarity(wish_core::model::Rarity::Five, cx);
         let favourite = {
             let key = character.key.clone();
@@ -292,13 +290,13 @@ fn field(label: &str, control: impl IntoElement, cx: &App) -> Div {
         .child(
             div()
                 .text_sm()
-                .text_color(cx.theme().muted_foreground)
+                .text_color(cx.theme().colors.muted)
                 .child(label.to_owned()),
         )
         .child(control)
 }
 
 /// Shows a notice if a write of the collection fails.
-pub(super) fn report_characters<T: 'static>(task: gpui_kit::Task<anyhow::Result<T>>, cx: &mut App) {
+pub(super) fn report_characters<T: 'static>(task: gpui::Task<anyhow::Result<T>>, cx: &mut App) {
     report(task, t!("archive-characters-not-saved"), cx);
 }

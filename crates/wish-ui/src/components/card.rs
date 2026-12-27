@@ -1,8 +1,8 @@
 //! The surface every section sits on, and its title row.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{App, Div, FontWeight, ParentElement as _, SharedString, Styled as _, div};
+use crate::StyledExt as _;
+use gpui::{App, Div, FontWeight, ParentElement as _, SharedString, Styled as _, div};
+use herogpui::theme::ActiveTheme as _;
 
 /// A surface on the page: cards, panels, chart frames. White on the grey page
 /// (a lighter grey on the dark one), edged by a hairline ring and a soft drop
@@ -11,9 +11,9 @@ pub fn card(cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .v_flex()
-        .rounded(theme.radius_lg)
-        .bg(theme.group_box)
-        .text_color(theme.group_box_foreground)
+        .rounded(crate::theme::surface_radius(cx))
+        .bg(theme.colors.surface.background)
+        .text_color(theme.colors.surface.foreground)
         .shadow(crate::theme::surface_shadow(cx))
 }
 
@@ -26,7 +26,7 @@ pub fn card_title(title: impl Into<SharedString>, cx: &App) -> Div {
             .min_w_0()
             .truncate()
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(cx.theme().group_box_foreground)
+            .text_color(cx.theme().colors.surface.foreground)
             .child(title.into()),
     )
 }

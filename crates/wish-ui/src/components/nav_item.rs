@@ -1,14 +1,14 @@
 //! One sidebar entry, at the proportions of HeroUI Pro's sidebar.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::Icon;
-use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use super::controls::Button;
+use crate::Icon;
+use crate::StyledExt as _;
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement as _, RenderOnce,
     SharedString, Styled as _, Window, div, px,
 };
+use herogpui::theme::ActiveTheme as _;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -25,9 +25,8 @@ type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 /// a rail ([`NavItem::rail`]) it is its icon alone, in a 36 px square, its
 /// label in a tooltip.
 ///
-/// GPUI Kit's `SidebarMenuItem` is a fixed 28 px rectangle, so this builds on
-/// its `Button` instead, which keeps keyboard focus, activation and the
-/// hover and pressed states.
+/// Built on the app's [`super::button`] (HeroGPUI's `Button`), which keeps
+/// keyboard focus, activation and the hover and pressed states.
 #[derive(IntoElement)]
 #[must_use = "a component draws only once it is a child of an element"]
 pub struct NavItem {
@@ -105,15 +104,7 @@ impl NavItem {
 /// its text and icons.
 pub fn nav_button(id: impl Into<ElementId>, text: Hsla, cx: &App) -> Button {
     let theme = cx.theme();
-    Button::new(id)
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(theme.transparent)
-                .foreground(text)
-                .hover(theme.sidebar_accent)
-                .active(theme.sidebar_accent),
-        )
-        .cursor_pointer()
+    super::controls::button(id).colors(gpui::transparent_black(), text, theme.colors.default.color)
 }
 
 /// A sidebar icon: 16 px in a 20 px box, as HeroUI's menu icons.
@@ -140,14 +131,14 @@ impl RenderOnce for NavItem {
         // The current page on the grey fill, drawn behind the button so
         // hovering it changes nothing.
         let (fill, text) = if self.active {
-            (theme.sidebar_primary, theme.sidebar_primary_foreground)
+            (theme.colors.default.color, theme.colors.default.foreground)
         } else {
-            (theme.transparent, theme.sidebar_foreground)
+            (gpui::transparent_black(), theme.colors.foreground)
         };
         let icon_color = if self.active {
             text
         } else {
-            theme.muted_foreground
+            theme.colors.muted
         };
         let icon = self.icon.map(|icon| nav_icon(icon, icon_color));
         let button = nav_button(self.id, text, cx)
@@ -199,7 +190,7 @@ impl RenderOnce for NavItem {
         // HeroUI's tree: the page 16 px in, a guide of the text colour at
         // 10% down the middle of the indent, joining the next row's across
         // the 2 px between them.
-        let guide = theme.sidebar_foreground.opacity(0.1);
+        let guide = theme.colors.foreground.opacity(0.1);
         div()
             .relative()
             .w_full()

@@ -8,25 +8,24 @@
 
 use std::sync::Arc;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::{
+use gpui::{
     AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, Window, div, prelude::FluentBuilder as _, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{
     CharacterGoal, CustomItem, CustomMaterials, MaterialId, PlanEntry, PlanTarget, PlannerData,
     Role, WeaponGoal,
 };
+use wish_ui::Icon;
+use wish_ui::IconName;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::{InputEvent, InputState};
 
 use super::{PlannerView, report_plan};
 use crate::app::images::Images;
-use wish_ui::ButtonExt as _;
 use wish_ui::{MaterialTile, Segmented, button, dialog_footer, form_dialog, icon_button, input};
 
 /// The roles side by side in the form.
@@ -214,7 +213,7 @@ impl CustomForm {
 
     /// The series a role's material stands for: the top tier, as the game
     /// shows it.
-    fn shown(&self, role: Role, item: &CustomItem) -> (Option<gpui_kit::ImageSource>, u8, String) {
+    fn shown(&self, role: Role, item: &CustomItem) -> (Option<gpui::ImageSource>, u8, String) {
         match item {
             CustomItem::Material(first) => {
                 let top = self
@@ -289,17 +288,17 @@ impl CustomForm {
                     Some((icon, stars, _)) => div().child(MaterialTile::bare(icon.clone(), *stars)),
                     None => div()
                         .size(rems(3.5))
-                        .rounded(theme.radius)
+                        .rounded(theme.layout.field_radius)
                         .border_2()
                         .border_dashed()
-                        .border_color(theme.border)
+                        .border_color(theme.colors.border)
                         .flex()
                         .items_center()
                         .justify_center()
                         .child(
                             Icon::new(IconName::Plus)
                                 .size_5()
-                                .text_color(theme.muted_foreground),
+                                .text_color(theme.colors.muted),
                         ),
                 };
                 [
@@ -313,7 +312,7 @@ impl CustomForm {
                         .row_end(row + 3)
                         .rounded(wish_ui::theme::inner_radius(cx))
                         .cursor_pointer()
-                        .hover(|style| style.bg(theme.muted))
+                        .hover(|style| style.bg(theme.colors.default.color))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.pick(role, window, cx)),
                         )
@@ -339,7 +338,7 @@ impl CustomForm {
                         .pb_2()
                         .text_xs()
                         .text_center()
-                        .text_color(theme.muted_foreground)
+                        .text_color(theme.colors.muted)
                         .line_clamp(2)
                         .text_ellipsis()
                         .child(chosen.map_or_else(|| t!("planner-choose"), |(_, _, name)| name))
@@ -398,21 +397,19 @@ impl CustomForm {
                 let tip = SharedString::from(name);
                 div()
                     .id(SharedString::from(format!("pick-{first}")))
-                    .rounded(theme.radius)
+                    .rounded(theme.layout.field_radius)
                     .border_2()
                     .border_color(if selected {
-                        theme.primary
+                        theme.colors.accent.color
                     } else {
-                        gpui_kit::transparent_black()
+                        gpui::transparent_black()
                     })
                     .cursor_pointer()
                     .hover(|style| style.opacity(0.8))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.choose(role, CustomItem::Material(first), cx)
                     }))
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                    })
+                    .tooltip(move |window, cx| wish_ui::Tooltip::new(tip.clone()).build(window, cx))
                     .child(MaterialTile::bare(icon, stars))
             })
             .collect::<Vec<_>>();
@@ -452,7 +449,7 @@ impl CustomForm {
                                 div()
                                     .p_2()
                                     .text_sm()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(theme.colors.muted)
                                     .child(t!("planner-nothing-in-data")),
                             )
                         },
@@ -479,7 +476,7 @@ impl Render for CustomForm {
             Some(role) => self.render_picker(role, cx),
             None => self.render_form(cx),
         };
-        let danger = cx.theme().danger;
+        let danger = cx.theme().colors.danger.color;
         body.when_some(error, |this, error| {
             this.child(div().text_sm().text_color(danger).child(error))
         })

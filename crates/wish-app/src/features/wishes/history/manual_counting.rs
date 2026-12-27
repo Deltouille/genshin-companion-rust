@@ -8,26 +8,25 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use crate::app::notices::{report, report_outcome};
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::InputState;
-use gpui_kit::{
+use gpui::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement, ParentElement as _, Render,
     SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::data::{GameData, Item};
 use wish_core::engine::DEFAULT_SERVER;
 use wish_core::import::{ImportBatch, manual};
 use wish_core::model::{Account, AccountId, ItemType, Pool, Rarity, Wish, WishId, WishTime};
+use wish_ui::InputState;
+use wish_ui::StyledExt as _;
 use wish_ui::{
     PickerItem, PickerState, button, confirm_destructive, dialog_footer, form_dialog, input, picker,
 };
+use wish_ui::{field, v_form};
 
 use super::{HistoryView, ManualAction, Mode};
-use gpui_kit::component::IconName;
-use wish_ui::{ButtonExt as _, format};
+use wish_ui::IconName;
+use wish_ui::format;
 
 impl HistoryView {
     pub(super) fn on_manual(
@@ -222,7 +221,7 @@ impl AddItemForm {
 
 impl Render for AddItemForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let danger = cx.theme().danger;
+        let danger = cx.theme().colors.danger.color;
         div()
             .v_flex()
             .gap_3()

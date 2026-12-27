@@ -1,8 +1,7 @@
 //! The form: the cookie's three fields (masked), or a whole cookie from the
 //! clipboard, and what to know before giving it.
 
-use gpui_kit::component::Disableable as _;
-use gpui_kit::component::switch::Switch;
+use wish_ui::Switch;
 
 use super::*;
 use crate::app::library::KeptLogin;
@@ -37,7 +36,7 @@ impl HoyolabSync {
                 div()
                     .pl(rems(2.75))
                     .text_xs()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().colors.muted)
                     .child(help),
             )
     }
@@ -45,7 +44,7 @@ impl HoyolabSync {
     pub(super) fn render_form(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let remember = self.render_remember(cx);
         let theme = cx.theme();
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let field = |ix: usize| {
             div()
                 .v_flex()
@@ -71,7 +70,7 @@ impl HoyolabSync {
                 div()
                     .text_sm()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.warning)
+                    .text_color(theme.colors.warning.color)
                     .child(t!("hoyolab-warning")),
             )
             .child(
@@ -128,7 +127,12 @@ impl HoyolabSync {
                     .child(t!("hoyolab-fine-print")),
             )
             .when_some(self.note.clone(), |this, note| {
-                this.child(div().text_sm().text_color(theme.danger).child(note))
+                this.child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.colors.danger.color)
+                        .child(note),
+                )
             })
             .child(
                 footer()

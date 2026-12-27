@@ -5,19 +5,20 @@
 //! others, dimmed, with + to add them. A card's picture is the icon on its
 //! rarity colour, the element in a corner, "New" on the latest release's.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, WeakEntity, Window, div, img,
+    SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div, img,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::Rarity;
+use wish_ui::IconName;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
 
 use std::rc::Rc;
 
+use super::super::card_rows::CardRows;
 use super::super::filters::{self, FilterGroup, FilterOption};
 use super::super::shared::{ItemCard, corner_button, item_card, section_title};
 use super::CharactersView;
@@ -32,7 +33,11 @@ const ELEMENTS: [&str; 7] = ["Pyro", "Hydro", "Anemo", "Electro", "Dendro", "Cry
 const WEAPONS: [&str; 5] = ["Sword", "Claymore", "Polearm", "Bow", "Catalyst"];
 
 impl CharactersView {
-    pub(super) fn render_list(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_list(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let account = self.account(cx);
         let library = self.library.read(cx);
         let (planner, archive, images) = (
@@ -54,12 +59,15 @@ impl CharactersView {
         };
         let filtered = filters.any();
         let list = model::list(&planner, &archive, &owned, &filters);
-        let mine_cards: Vec<AnyElement> = (list.mine.iter())
-            .map(|card| self.card(card, &planner, &images, cx))
-            .collect();
-        let other_cards: Vec<AnyElement> = (list.others.iter())
-            .map(|card| self.card(card, &planner, &images, cx))
-            .collect();
+        let room = CardRows::room(window, cx);
+        let cards = self.cards.clone();
+        let (mine_count, other_count) = (list.mine.len(), list.others.len());
+        let mine_cards = cards.grid("owned", mine_count, room, |ix| {
+            self.card(&list.mine[ix], &planner, &images, cx)
+        });
+        let other_cards = cards.grid("others", other_count, room, |ix| {
+            self.card(&list.others[ix], &planner, &images, cx)
+        });
 
         let theme = cx.theme();
         let view = cx.entity();
@@ -79,12 +87,12 @@ impl CharactersView {
             cx,
         );
 
-        let (mine_count, other_count) = (mine_cards.len(), other_cards.len());
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
         let body = div()
             .id("character-grid")
             .size_full()
             .overflow_y_scrollbar()
+            .track_scroll(cards.scroll_handle())
             .child(
                 div()
                     .v_flex()
@@ -95,7 +103,7 @@ impl CharactersView {
                     .children(warning.map(|warning| {
                         div()
                             .text_sm()
-                            .text_color(theme.warning)
+                            .text_color(theme.colors.warning.color)
                             .child(t!("archive-built-in-data", warning = warning.to_string()))
                     }))
                     .child(section_title(t!("archive-owned"), mine_count, cx))
@@ -106,7 +114,7 @@ impl CharactersView {
                             t!("archive-owned-characters-help")
                         }))
                     })
-                    .child(div().h_flex().flex_wrap().gap_5().children(mine_cards))
+                    .child(mine_cards)
                     .when(other_count > 0 || mine_count == 0, |this| {
                         this.child(div().pt_2().child(section_title(
                             t!("archive-not-owned"),
@@ -114,7 +122,7 @@ impl CharactersView {
                             cx,
                         )))
                     })
-                    .child(div().h_flex().flex_wrap().gap_5().children(other_cards))
+                    .child(other_cards)
                     .when(mine_count + other_count == 0, |this| {
                         this.child(
                             div()

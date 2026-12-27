@@ -2,12 +2,12 @@
 //! the 50/50 record, over every banner type. A narrow page lays them out two
 //! by two.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{App, Div, ImageSource, IntoElement, ParentElement as _, Styled as _, div, img};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{App, Div, ImageSource, IntoElement, ParentElement as _, Styled as _, div, img};
+use herogpui::theme::ActiveTheme as _;
 use wish_core::model::Rarity;
 use wish_core::stats::{RarityStats, Totals};
+use wish_ui::StyledExt as _;
 use wish_ui::{big_number, card, format, stat, theme};
 
 pub(super) fn totals_row(
@@ -16,7 +16,7 @@ pub(super) fn totals_row(
     columns: usize,
     cx: &App,
 ) -> impl IntoElement {
-    let colors = cx.theme();
+    let colors = &cx.theme().colors;
     let average = |stats: RarityStats| match stats.average_pity() {
         // In the precision of the banner tables and the pity chart below.
         Some(pity) => t!("overview-average-pity", pity = format::number(pity)),
@@ -80,7 +80,7 @@ pub(in crate::features::overview) fn figures(
     columns: usize,
     cx: &App,
 ) -> Div {
-    let colors = cx.theme();
+    let colors = &cx.theme().colors;
     card(cx)
         .grid()
         .grid_cols(columns as u16)

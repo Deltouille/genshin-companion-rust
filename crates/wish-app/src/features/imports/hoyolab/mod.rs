@@ -17,22 +17,21 @@ mod preview;
 
 use std::sync::Arc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _};
-use gpui_kit::{
+use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Task, Window, div, prelude::FluentBuilder as _, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::hoyolab::{Cookie, Secret};
+use wish_ui::InputState;
+use wish_ui::ScrollExt as _;
+use wish_ui::StyledExt as _;
+use wish_ui::{Icon, IconName, WindowExt as _};
 
 use crate::app::library::{FetchControl, HoyolabAccount, Library, is_cancelled};
 use crate::app::{Notice, Session, notify, report};
-use wish_ui::{ButtonExt as _, Segmented, button, input};
+use wish_ui::{Segmented, button, input};
 
 /// The cookie fields the form asks for, as hoyolab.com names them.
 const FIELDS: [&str; 3] = ["ltuid_v2", "ltoken_v2", "ltmid_v2"];

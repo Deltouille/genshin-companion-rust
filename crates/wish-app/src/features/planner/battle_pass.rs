@@ -8,23 +8,23 @@
 //! change is saved at once (the level when the slider is released).
 
 use chrono::{DateTime, FixedOffset, Local};
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
-use gpui_kit::component::switch::Switch;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, FontWeight, ImageSource,
     IntoElement, ParentElement as _, SharedString, Styled as _, Subscription, Window, div, img,
     rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{
     BATTLE_PASS_LEVELS, BattlePass, BattlePassData, BoxKind, MaterialId, PlannerData, RewardPlan,
 };
+use wish_ui::StyledExt as _;
+use wish_ui::Switch;
 use wish_ui::{
-    ButtonExt as _, Drawer, DrawerState, PickerEvent, PickerItem, PickerState, Segmented, button,
-    drawer_slide, format, picker,
+    Drawer, DrawerState, PickerEvent, PickerItem, PickerState, Segmented, button, drawer_slide,
+    format, picker,
 };
+use wish_ui::{Slider, SliderEvent, SliderState, SliderValue};
 
 use super::{PlannerView, report_plan};
 
@@ -256,7 +256,7 @@ impl PlannerView {
         let model = &self.model.pass;
         let library = self.library.read(cx);
         let (planner, images) = (library.planner().clone(), library.images(cx).clone());
-        let muted = theme.muted_foreground;
+        let muted = theme.colors.muted;
 
         let label = |text: String| {
             div()
@@ -493,7 +493,7 @@ fn small_tile(icon: Option<ImageSource>, stars: u8, cx: &App) -> impl IntoElemen
     div()
         .size_8()
         .flex_none()
-        .rounded(cx.theme().radius)
+        .rounded(cx.theme().layout.field_radius)
         .bg(wish_ui::theme::stars_tile(stars, cx))
         .children(icon.map(|icon| img(icon).size_full()))
 }

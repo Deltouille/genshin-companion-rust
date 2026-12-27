@@ -9,18 +9,17 @@ mod wishes;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     App, Div, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _,
     Window, div,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::archive::ArchiveData;
 use wish_core::collection::Collection;
 use wish_core::data::GameData;
 use wish_core::planner::{PlannerData, ResinOptions};
+use wish_ui::StyledExt as _;
 use wish_ui::{PageFrame, Segmented, card, card_title};
 
 use crate::app::images::Images;
@@ -152,7 +151,7 @@ impl RenderOnce for Overview {
 
 /// The Wishes tab of an account without wishes: how to import them.
 fn no_wishes(manual_counting: bool, busy: bool, cx: &App) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.theme().colors.muted;
     empty_state(
         t!("overview-no-wishes"),
         t!("overview-no-wishes-help"),
@@ -204,7 +203,7 @@ fn empty_state(
                 div()
                     .text_sm()
                     .text_center()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().colors.muted)
                     .child(text.into()),
             )
             .child(next),

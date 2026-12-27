@@ -28,7 +28,7 @@ use anyhow::{Context as _, Result, anyhow};
 use chrono::{DateTime, Local, NaiveDateTime};
 use futures_channel::mpsc::UnboundedSender;
 use futures_channel::oneshot;
-use gpui_kit::{App, AppContext as _, Context, Entity, SharedString, Subscription, Task};
+use gpui::{App, AppContext as _, Context, Entity, SharedString, Subscription, Task};
 use wish_core::archive::ArchiveData;
 use wish_core::chronicle::{Chronicle, RecordsPlan};
 use wish_core::collection::{

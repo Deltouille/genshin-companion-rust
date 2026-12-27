@@ -6,17 +6,16 @@
 
 use std::collections::BTreeSet;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::input::InputState;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::{
+use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, Rems, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, div, img, prelude::FluentBuilder as _, rems,
 };
+use herogpui::theme::ActiveTheme as _;
 use wish_core::planner::{MAX_WORLD_LEVEL, ResinEstimate, ResinOptions, ResinSource};
+use wish_ui::InputState;
+use wish_ui::StyledExt as _;
+use wish_ui::Tooltip;
 
 use super::PlannerView;
 use super::sections::OnOpen;
@@ -84,7 +83,7 @@ pub(super) fn entry_resin(
             )
             .child(
                 div()
-                    .text_color(cx.theme().muted_foreground)
+                    .text_color(cx.theme().colors.muted)
                     .child(t!("planner-resin-days", days = days(estimate, options))),
             )
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
@@ -102,9 +101,9 @@ pub(super) fn plan_resin(
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
-    let muted = theme.muted_foreground;
+    let muted = theme.colors.muted;
     let options_button = button("resin-options")
-        .icon(gpui_kit::assets::IconName::Settings)
+        .icon(wish_ui::IconName::Settings)
         .label(t!("planner-resin-options"))
         .on_click(move |_, window, cx| open_options(window, cx));
     let counted = ResinSource::ALL.iter().any(|&s| options.counts(s));
@@ -164,7 +163,7 @@ pub(super) fn plan_resin(
         .gap_4()
         .pt_4()
         .border_t_1()
-        .border_color(theme.border)
+        .border_color(theme.colors.border)
         .child(
             div()
                 .h_flex()
@@ -213,7 +212,7 @@ impl ResinForm {
     /// day doesn't read.
     fn submit(&mut self, cx: &mut Context<Self>) -> Option<ResinOptions> {
         let text = self.per_day.read(cx).value();
-        let per_day = format::parse_number(&text)
+        let per_day = format::parse_number(text)
             .and_then(|n| u32::try_from(n).ok())
             .filter(|n| (1..=MAX_RESIN_PER_DAY).contains(n));
         let Some(resin_per_day) = per_day else {
@@ -231,7 +230,7 @@ impl ResinForm {
 
 /// A field: its label, the control, a line of help under it.
 fn field(label: String, control: impl IntoElement, help: String, cx: &App) -> Div {
-    let muted = cx.theme().muted_foreground;
+    let muted = cx.theme().colors.muted;
     div()
         .v_flex()
         .gap_2()
@@ -260,7 +259,7 @@ impl Render for ResinForm {
             filter_chip(
                 SharedString::from(format!("count-{source:?}")),
                 source.label(),
-                cx.theme().foreground,
+                cx.theme().colors.foreground,
                 on,
                 cx,
             )
@@ -294,7 +293,12 @@ impl Render for ResinForm {
                 cx,
             ))
             .when_some(self.error.clone(), |this, error| {
-                this.child(div().text_sm().text_color(cx.theme().danger).child(error))
+                this.child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().colors.danger.color)
+                        .child(error),
+                )
             })
     }
 }

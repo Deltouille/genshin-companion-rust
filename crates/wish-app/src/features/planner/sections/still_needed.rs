@@ -4,8 +4,8 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div};
+use gpui::{App, IntoElement, ParentElement as _, RenderOnce, Styled as _, Window, div};
+use herogpui::theme::ActiveTheme as _;
 use wish_ui::{card, card_title};
 
 use super::super::model::PlannerModel;
@@ -30,7 +30,7 @@ impl RenderOnce for StillNeeded {
                 card_title(t!("planner-still-needed"), cx).child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().muted_foreground)
+                        .text_color(cx.theme().colors.muted)
                         .child(t!("planner-entries", count = entries)),
                 ),
             )

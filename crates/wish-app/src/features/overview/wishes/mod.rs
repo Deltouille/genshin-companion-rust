@@ -7,13 +7,11 @@ mod monthly_chart;
 mod pool_card;
 mod totals;
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::{
-    AnyElement, App, Div, IntoElement, ParentElement as _, Styled as _, Window, div, rems,
-};
+use gpui::{AnyElement, App, Div, IntoElement, ParentElement as _, Styled as _, Window, div, rems};
 use wish_core::data::GameData;
 use wish_core::engine::PoolAnalysis;
 use wish_core::model::{Pool, Rarity};
+use wish_ui::StyledExt as _;
 use wish_ui::format;
 
 use super::NavigateHandler;

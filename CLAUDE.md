@@ -146,7 +146,7 @@ edit them.** In `reference/`, the wish logic is `src/functions/wish.js` and `src
 - Credits keeps paimon.moe's, genshin-db's and genshin.py's MIT notices and says the game's art and names are
   HoYoverse's. Credit any new third-party asset there.
 - Licence: GPL-3.0-or-later. **A new dependency's licence must be GPLv3-compatible** (GPLv2 is not an option: GPUI
-  Kit is Apache-2.0 only).
+  and HeroGPUI are Apache-2.0 only).
 
 ### Code
 
@@ -184,20 +184,24 @@ edit them.** In `reference/`, the wish logic is `src/functions/wish.js` and `src
 - **The look is the user's choice**: after HeroUI v3 (a light grey page, white cards edged by a soft shadow, one blue
   accent, pill buttons, round surfaces, Inter; `docs/architecture/ui.md` says which points are still open and which
   alternatives were turned down). Ask which point to change before reworking it, and show screenshots.
-- Before UI work, read the GPUI Kit skills' guides (`gpui-kit-design-guides`, and the Coding Guides in `gpui-kit`).
-- **Never use `Button::new`, `Select::new`, `Input::new`, or the kit's `Pagination`, `ButtonGroup` and `Toggle`
-  directly in the app**: use `wish_ui`'s `button`, `picker`, `input`, `Pager`, `Segmented`, `filter_chip`. A button
-  without fill is `.quiet(cx)`, never the kit's `.ghost()`, which presses with the filled buttons' colour
-  (`crates/wish-app/tests/buttons.rs` checks).
+- The components are HeroGPUI's (HeroUI v3 ported to GPUI, the user's choice on 2026-12-26), behind `wish_ui`'s
+  builders. Before UI work, read the `herogpui` skill (`.agents/skills/herogpui`, a git-ignored copy of
+  `skills/herogpui` in HeroGPUI's repository) and the design guides (`gpui-kit-design-guides`: desktop rules that
+  hold here too; the `gpui-kit` skill's components are not used).
+- **The app never names HeroGPUI's `Button`, `Input`, `Select`, `Modal`, `Tabs`, `Pagination`, `Switch`, `Slider`,
+  `Tooltip`, `Icon`…**: use `wish_ui`'s `button`, `picker`, `input`, `open_dialog`, `Segmented`, `Pager`, `Switch`,
+  `Slider`, `Tooltip`, `Icon` (`crates/wish-app/tests/buttons.rs` checks), so a HeroGPUI release changes `wish-ui`
+  only. A button without fill is `.quiet(cx)`.
 - **Everything clickable shows the pointing hand**; a disabled button takes `.unavailable(bool)`.
-- **Everything a click does, the keyboard does too** (build it on a kit `Button`, not a `div` with `on_click`). A
+- **Everything a click does, the keyboard does too** (build it on `wish_ui::button`, not a `div` with `on_click`). A
   dialog the player types in is a `form_dialog`; asking before removing or replacing data is `confirm_destructive`
   (Enter keeps the data). The rules: `docs/architecture/ui.md`, "Interaction and accessibility".
 - Raw colours live only in `crates/wish-ui/src/theme.json`. Keep text contrast at 4.5:1.
 - As few bar charts as possible: areas, lines with dots, donuts.
-- Never the kit's `window.push_notification`: notices go through `notify`.
-- Depend on `gpui-kit` only (pinned `=0.9.1`), never `gpui` directly. This GPUI differs from older docs: check the
-  real API in `~/.cargo/registry/src/index.crates.io-*/{gpui-kit-0.9.1,gpui-component-0.9.1,gpui-base-0.9.1,gpui-pre-0.3.12}`.
+- Notices go through `notify`, never HeroGPUI's toasts.
+- Depend on `herogpui` (pinned `=0.17.1`) and on `gpui` only at the version it pins (`=0.3.0`, for
+  `#[derive(IntoElement)]`): two GPUIs in one build don't interoperate. Rust 1.100 at least. Check the real API in
+  `~/.cargo/registry/src/index.crates.io-*/{herogpui-components-0.17.1,herogpui-theme-0.17.1,gpui-0.3.0}`.
   Blocking work (HTTP, files, SQLite) runs on the background executor. Pitfalls: `docs/architecture/gpui.md`.
 
 ### CI and releases

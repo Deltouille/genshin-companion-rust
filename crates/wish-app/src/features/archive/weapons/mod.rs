@@ -16,17 +16,18 @@ mod list;
 mod model;
 mod page;
 
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::{
+use gpui::{
     AppContext as _, Context, Entity, FocusHandle, IntoElement, Render, Subscription, WeakEntity,
     Window,
 };
 use wish_core::planner::{Level, PlanTarget};
+use wish_ui::{InputEvent, InputState};
+use wish_ui::{SliderEvent, SliderState};
 
 use std::rc::Rc;
 
 use super::Sort;
+use super::card_rows::CardRows;
 use super::filters::{self, FilterGroup, FilterOption};
 use crate::app::{Library, Session};
 use copies::CopyControls;
@@ -54,6 +55,8 @@ pub struct WeaponsView {
     /// The filter drawer, and what has the keyboard while it is open.
     drawer: wish_ui::DrawerState,
     drawer_focus: FocusHandle,
+    /// The list's cards, only the rows near the window built.
+    cards: CardRows,
     /// The weapon whose page is open (a genshin-db key).
     pub(super) open: Option<String>,
     /// The pickers of the open weapon's copies.
@@ -109,6 +112,7 @@ impl WeaponsView {
             reversed: false,
             drawer: wish_ui::DrawerState::default(),
             drawer_focus: cx.focus_handle(),
+            cards: CardRows::default(),
             open: None,
             copies: Vec::new(),
             level,
@@ -285,7 +289,7 @@ impl Render for WeaponsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.open.clone() {
             Some(key) => self.render_weapon(&key, window, cx),
-            None => self.render_list(cx),
+            None => self.render_list(window, cx),
         }
     }
 }

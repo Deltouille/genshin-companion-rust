@@ -3,10 +3,9 @@
 //! under the keyboard is shaded, the chosen one ticked; a long list gets a
 //! search field.
 //!
-//! GPUI Kit's `Select` draws its rows with the theme's list colours and its
-//! own corners and heights; the app keeps its own list, with layers of the
-//! text colour, on the kit's `Popover` (which places it and closes it on
-//! Escape or a click outside).
+//! The list sits on HeroGPUI's `Popover`, which places it under the button
+//! and closes it on Escape or a click outside; its rows are HeroUI's menu
+//! rows, layers of the text colour.
 //!
 //! Keyboard: Up and Down move through the options, Enter picks one.
 //!
@@ -14,22 +13,19 @@
 //! icon button opens it, and its options are commands ("Move earlier"), so
 //! none stays chosen or ticked.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{ActiveTheme as _, Icon};
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, EventEmitter, FocusHandle,
     Focusable as _, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rems,
-    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled as _, Subscription, Window, div, rems,
+    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, div, rems,
 };
+use herogpui::Popover;
+use herogpui::theme::ActiveTheme as _;
 
-use super::controls::{ButtonExt as _, input};
-use crate::theme;
+use super::controls::button;
+use super::input::{InputEvent, InputState, input};
+use crate::{Icon, IconName, StyledExt as _, theme};
 
 /// An option of a picker: what it shows, and what it stands for.
 #[derive(Clone, Debug, PartialEq)]
@@ -72,7 +68,7 @@ pub struct PickerState<V: Clone + PartialEq + 'static> {
 impl<V: Clone + PartialEq + 'static> EventEmitter<PickerEvent<V>> for PickerState<V> {}
 
 /// The handle the open list takes the keyboard with.
-impl<V: Clone + PartialEq + 'static> gpui_kit::Focusable for PickerState<V> {
+impl<V: Clone + PartialEq + 'static> gpui::Focusable for PickerState<V> {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
@@ -280,7 +276,7 @@ impl<V: Clone + PartialEq + 'static> Picker<V> {
 }
 
 impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = theme::palette(cx);
         let state = self.state.read(cx);
         let chosen = state.selected.and_then(|ix| state.items.get(ix));
@@ -291,7 +287,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
             },
             None => self.placeholder.clone(),
         };
-        let (open, focus) = (state.open, state.focus.clone());
+        let open = state.open;
         let label = match &self.label {
             Some(label) => t!(
                 "ui-picker-label",
@@ -302,10 +298,8 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
         };
         // The text faded, still over 4.5:1 on the button's grey.
         let faded = palette.on_raised.opacity(0.8);
-        let trigger = Button::new(self.id.clone())
-            .px_4()
-            .w_full()
-            .cursor_pointer()
+        let trigger = button(self.id.clone())
+            .full_width()
             .accessibility_label(label)
             .child(
                 div()
@@ -323,25 +317,53 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Picker<V> {
                     )
                     .child(Icon::new(IconName::ChevronDown).size_4().flex_none()),
             );
-        let (on_change, for_menu) = (self.state.clone(), self.state.clone());
-        let mut trigger_style = StyleRefinement::default();
-        trigger_style.size.width = Some(gpui_kit::relative(1.).into());
-        Popover::new(self.id)
-            .trigger(trigger)
-            .trigger_style(trigger_style)
-            .open(open)
-            .on_open_change(move |open, window, cx| {
-                on_change.update(cx, |state, cx| state.set_open(*open, window, cx));
-            })
-            .track_focus(&focus)
-            .bg(cx.theme().popover)
-            .rounded(cx.theme().radius_lg)
-            .text_sm()
-            .text_color(cx.theme().popover_foreground)
-            .p_1p5()
-            .w(self.menu_width)
-            .content(move |_, window, cx| menu(&for_menu, window, cx))
+        list_popover(
+            self.id,
+            trigger,
+            &self.state,
+            open,
+            self.menu_width,
+            window,
+            cx,
+        )
+        .w_full()
+        // The trigger as wide as the picker: HeroGPUI's popover sizes it to
+        // its content, and a pressed button's skin leaves the flow to shrink,
+        // so a full-width trigger would shrink to its padding under the
+        // pointer, and the release miss it.
+        .items_stretch()
     }
+}
+
+/// `trigger` opening `state`'s list on HeroGPUI's popover, `width` wide.
+fn list_popover<V: Clone + PartialEq + 'static>(
+    id: ElementId,
+    trigger: super::controls::Button,
+    state: &Entity<PickerState<V>>,
+    open: bool,
+    width: Rems,
+    window: &mut Window,
+    cx: &mut App,
+) -> Popover {
+    let (on_change, for_menu) = (state.clone(), state.clone());
+    let focus = state.read(cx).focus.clone();
+    let colors = &cx.theme().colors;
+    Popover::new(trigger)
+        .id(id)
+        .is_open(open)
+        .on_open_change(move |open, window, cx| {
+            on_change.update(cx, |state, cx| state.set_open(*open, window, cx));
+        })
+        .panel_width(width.to_pixels(window.rem_size()))
+        .padding(gpui::px(6.))
+        .radius(theme::surface_radius(cx))
+        .child(
+            div()
+                .track_focus(&focus)
+                .text_sm()
+                .text_color(colors.overlay.foreground)
+                .child(menu(&for_menu, window, cx)),
+        )
 }
 
 /// A button showing `icon` that opens a menu of actions on one thing:
@@ -383,32 +405,19 @@ impl<V: Clone + PartialEq + 'static> MenuButton<V> {
 }
 
 impl<V: Clone + PartialEq + 'static> RenderOnce for MenuButton<V> {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = self.state.read(cx);
-        let (open, focus) = (state.open, state.focus.clone());
-        let trigger = Button::new(self.id.clone())
-            .quiet(cx)
-            .size_8()
-            .rounded_full()
-            .icon(self.icon)
-            .accessibility_label(self.label.clone())
-            .tooltip(self.label)
-            .cursor_pointer();
-        let (on_change, for_menu) = (self.state.clone(), self.state.clone());
-        Popover::new(self.id)
-            .trigger(trigger)
-            .open(open)
-            .on_open_change(move |open, window, cx| {
-                on_change.update(cx, |state, cx| state.set_open(*open, window, cx));
-            })
-            .track_focus(&focus)
-            .bg(cx.theme().popover)
-            .rounded(cx.theme().radius_lg)
-            .text_sm()
-            .text_color(cx.theme().popover_foreground)
-            .p_1p5()
-            .w(self.menu_width)
-            .content(move |_, window, cx| menu(&for_menu, window, cx))
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open = self.state.read(cx).open;
+        let trigger =
+            super::controls::icon_button(self.id.clone(), self.icon, self.label).quiet(cx);
+        list_popover(
+            self.id,
+            trigger,
+            &self.state,
+            open,
+            self.menu_width,
+            window,
+            cx,
+        )
     }
 }
 
@@ -418,7 +427,7 @@ fn menu<V: Clone + PartialEq + 'static>(
     _: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let on_raised = cx.theme().popover_foreground;
+    let on_raised = cx.theme().colors.overlay.foreground;
     let picker = state.read(cx);
     let shown = picker.shown(cx);
     let (highlighted, selected) = (picker.highlighted, picker.selected);
@@ -433,7 +442,7 @@ fn menu<V: Clone + PartialEq + 'static>(
             .h_9()
             .px_3()
             .gap_2()
-            .rounded(cx.theme().radius)
+            .rounded(theme::radius(cx))
             .cursor_pointer()
             .when(position == highlighted, |this| {
                 this.bg(on_raised.opacity(0.14))

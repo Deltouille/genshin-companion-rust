@@ -1,17 +1,17 @@
 //! The charts above the wish table, after paimon.moe's history page: how the
 //! wishes split by rarity, and how many went to each banner.
 
-use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::chart::AreaChart;
-use gpui_kit::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{App, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 use wish_core::data::{Banner, GameData};
 use wish_core::engine::PoolAnalysis;
 use wish_core::model::Rarity;
 use wish_core::stats::Stats;
+use wish_ui::StyledExt as _;
+use wish_ui::chart::AreaChart;
 
 use super::CHARTS_REMS;
-use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::{Context, rems};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{Context, rems};
 use wish_ui::{Donut, DonutSlice, PityPoint, card, card_title, format, theme};
 
 /// The wishes split by rarity, as a donut with the total in its hole and
